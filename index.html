@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ED1C24" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AZTEC Ops" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>AZTEC Print Operations</title>
+  <style>
+    :root {
+      --bg: #f5f5f6; --surface: #ffffff; --surface-2: #dcdde0;
+      --primary: #ED1C24; --success: #15803d; --warning: #f59e0b; --danger: #b91c1c;
+      --text: #161616; --text-muted: #5f6368; --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    #app { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; }
+    .screen { display: none; min-height: 100vh; flex-direction: column; }
+    .screen.active { display: flex; }
+
+    .role-container { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; gap: 1.2rem; }
+    .logo { text-align: center; }
+    .logo-icon { font-size: 2.8rem; }
+    .logo h1 { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .subtitle { color: var(--text-muted); font-size: 0.85rem; }
+    .role-cards { width: 100%; display: flex; flex-direction: column; gap: 0.75rem; }
+    .role-card {
+      background: var(--surface); border: 2px solid transparent; border-radius: var(--radius);
+      padding: 1.15rem; text-align: left; color: var(--text); cursor: pointer;
+    }
+    .role-card:active { transform: scale(0.98); }
+    .role-icon { font-size: 1.6rem; }
+    .role-card h2 { font-size: 1.05rem; margin: 0.2rem 0; }
+    .role-card p { color: var(--text-muted); font-size: 0.8rem; }
+
+    .app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--surface-2);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .app-header h1 { font-size: 1rem; }
+    .header-actions { display: flex; align-items: center; gap: 0.25rem; }
+    .back-btn, .icon-btn {
+      background: none; border: none; color: var(--text); font-size: 1.25rem;
+      width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    }
+    .badge {
+      background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700;
+      min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 4px;
+    }
+
+    .tabs { display: flex; background: var(--surface); padding: 0.4rem 0.8rem 0; gap: 0.3rem; border-bottom: 1px solid var(--surface-2); overflow-x: auto; }
+    .tab {
+      flex: 1; min-width: 70px; background: none; border: none; color: var(--text-muted); padding: 0.6rem 0.25rem;
+      font-size: 0.8rem; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap;
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .list-container { flex: 1; padding: 0.8rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; }
+    .card {
+      background: var(--surface); border-radius: var(--radius); padding: 0.9rem;
+      cursor: pointer; border-left: 4px solid var(--surface-2);
+    }
+    .card.new, .card.pending { border-left-color: var(--warning); }
+    .card.in_progress { border-left-color: var(--primary); }
+    .card.completed { border-left-color: var(--success); }
+    .card.failed { border-left-color: var(--danger); }
+    .card-header { display: flex; justify-content: space-between; margin-bottom: 0.25rem; }
+    .card-id { font-weight: 700; font-size: 0.95rem; }
+    .card-status { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; padding: 0.15rem 0.35rem; border-radius: 4px; }
+    .card-status.new, .card-status.pending { background: #422006; color: #fbbf24; }
+    .card-status.in_progress { background: #1e3a5f; color: #60a5fa; }
+    .card-status.completed { background: #14532d; color: #4ade80; }
+    .card-status.failed { background: #450a0a; color: #f87171; }
+    .card-desc { color: var(--text-muted); font-size: 0.82rem; margin-bottom: 0.3rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-meta { font-size: 0.7rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+    .empty-state { text-align: center; padding: 2.2rem 1rem; color: var(--text-muted); }
+    .empty-state .icon { font-size: 2.4rem; margin-bottom: 0.5rem; opacity: 0.5; }
+
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100;
+      display: flex; align-items: flex-end; justify-content: center; max-width: 480px; margin: 0 auto;
+    }
+    .modal.hidden { display: none; }
+    .modal-content {
+      background: var(--bg); width: 100%; max-height: 94vh; border-radius: 16px 16px 0 0;
+      overflow-y: auto; animation: slideUp 0.22s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1rem 1rem 0.5rem; position: sticky; top: 0; background: var(--bg); z-index: 5;
+    }
+    .modal-header h2 { font-size: 1.05rem; }
+    .close-btn {
+      background: var(--surface); border: none; color: var(--text); width: 32px; height: 32px;
+      border-radius: 50%; font-size: 1.2rem; display: flex; align-items: center; justify-content: center;
+    }
+
+    .form-group { margin-bottom: 0.9rem; padding: 0 1rem; }
+    .form-group label {
+      display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 0.25rem; text-transform: uppercase;
+    }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%; background: var(--surface); border: 1px solid var(--surface-2);
+      border-radius: 8px; padding: 0.7rem 0.85rem; color: var(--text); font-size: 0.95rem; outline: none;
+    }
+    .form-group textarea { min-height: 70px; resize: vertical; }
+    .form-row { display: flex; gap: 0.6rem; padding: 0 1rem; margin-bottom: 0.9rem; }
+    .form-row .form-group { flex: 1; padding: 0; margin: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+      padding: 0.7rem 1.2rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      border: none; cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; }
+    .btn.success { background: var(--success); color: #fff; }
+    .btn.warning { background: var(--warning); color: #000; }
+    .btn.outline { background: transparent; color: var(--text); border: 1px solid var(--surface-2); }
+    .btn.full { width: calc(100% - 2rem); margin: 0.3rem 1rem 1rem; }
+    .btn.small { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+    .btn:disabled { opacity: 0.5; }
+
+    .detail-section { padding: 0 1rem 0.9rem; }
+    .detail-row {
+      display: flex; justify-content: space-between; padding: 0.35rem 0;
+      border-bottom: 1px solid var(--surface-2); font-size: 0.85rem;
+    }
+    .detail-row .label { color: var(--text-muted); }
+    .detail-row .value { font-weight: 500; text-align: right; max-width: 60%; }
+    .photo-preview { width: 100%; border-radius: 8px; margin-top: 0.4rem; max-height: 220px; object-fit: cover; }
+    .photo-placeholder {
+      width: 100%; height: 140px; background: var(--surface); border-radius: 8px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: var(--text-muted); gap: 0.3rem; margin-top: 0.4rem; border: 2px dashed var(--surface-2);
+    }
+    .photo-placeholder input { display: none; }
+    .result-btns { display: flex; gap: 0.5rem; margin-top: 0.3rem; }
+    .result-btns .btn { flex: 1; }
+    .result-btns .btn.active.pass, .result-btns .btn.active.ok { background: var(--success); color: #fff; }
+    .result-btns .btn.active.fail, .result-btns .btn.active.notok { background: var(--danger); color: #fff; }
+    .result-btns .btn:not(.active) { background: var(--surface); color: var(--text-muted); border: 1px solid var(--surface-2); }
+
+    .spare-item {
+      background: var(--surface); border-radius: 8px; padding: 0.7rem; margin-bottom: 0.5rem;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;
+    }
+    .spare-item .info { flex: 1; }
+    .spare-item .name { font-weight: 600; font-size: 0.9rem; }
+    .spare-item .desc { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.15rem; }
+    .spare-item .remove { background: none; border: none; color: var(--danger); font-size: 1.1rem; padding: 0.2rem; }
+
+    .toast {
+      position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+      background: var(--surface-2); color: #fff; padding: 0.7rem 1.2rem;
+      border-radius: 40px; font-size: 0.85rem; z-index: 200; max-width: 90%; text-align: center;
+    }
+    .toast.hidden { display: none; }
+    .toast.success { background: #166534; }
+    .toast.error { background: #991b1b; }
+
+    .config-box {
+      background: #1e3a5f; border-radius: 10px; padding: 0.9rem; margin: 0 0.4rem;
+      font-size: 0.8rem; line-height: 1.4; color: #93c5fd;
+    }
+    .config-box input {
+      width: 100%; margin-top: 0.4rem; padding: 0.55rem; border-radius: 6px;
+      border: 1px solid #3b82f6; background: #0f172a; color: #fff; font-size: 0.82rem;
+    }
+    .config-box button { margin-top: 0.5rem; width: 100%; }
+    .loading { text-align: center; padding: 1.8rem; color: var(--text-muted); }
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid var(--surface-2);
+      border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite;
+      margin: 0 auto 0.6rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .bottom-bar {
+      padding: 0.6rem 0.9rem; background: var(--surface); border-top: 1px solid var(--surface-2);
+      display: flex; gap: 0.5rem;
+    }
+    .bottom-bar .btn { flex: 1; padding: 0.65rem; font-size: 0.85rem; }
+    .change-url-btn {
+      background: none; border: none; color: var(--text-muted); font-size: 0.75rem;
+      margin-top: 0.8rem; text-decoration: underline; cursor: pointer;
+    }
+    .section-title {
+      font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+      padding: 0.6rem 1rem 0.3rem; letter-spacing: 0.3px;
+    }
+    /* AZTEC theme */
+    .app-header { background: var(--primary); color: #fff; border-bottom: 0; padding-top: calc(0.8rem + env(safe-area-inset-top)); }
+    .app-header .back-btn, .app-header .icon-btn { color: #fff; }
+    .app-header .badge { background: #fff; color: var(--primary); }
+    #role-screen { background: #fff; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .brand-logo { width: min(260px, 75%); height: auto; }
+    .role-card, #role-screen select { border: 1px solid var(--surface-2) !important; }
+    .role-card { border-left: 5px solid var(--primary) !important; }
+    .toast, .toast.success, .toast.error { color: #fff; }
+    .toast { background: #161616; bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+    .card { box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .card-status.new, .card-status.pending { background: #fef3c7; color: #92400e; }
+    .card-status.in_progress { background: #dbeafe; color: #1e40af; }
+    .card.in_progress { border-left-color: #2563eb; }
+    .card-status.completed { background: #dcfce7; color: #166534; }
+    .card-status.failed { background: #fee2e2; color: #991b1b; }
+    .config-box { background: #fff5f5; color: #161616; border: 1px solid #f7b4b7; }
+    .config-box input { background: #fff; color: #161616; border-color: var(--primary); }
+    .bottom-bar { padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ROLE SCREEN -->
+    <section id="role-screen" class="screen active">
+      <div class="role-container">
+        <div class="logo">
+          <img class="brand-logo" alt="AZTEC Fluids &amp; Machinery Ltd." src="data:image/png;base64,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" />
+          <h1>Print Operations</h1>
+          <p class="subtitle">All Print Operations Reports</p>
+        </div>
+
+        <button id="install-btn" class="btn primary" hidden>Install app</button>
+        <p id="ios-hint" class="subtitle" hidden>To install: open in Safari, tap Share, then Add to Home Screen.</p>
+
+        <div id="config-section" class="config-box">
+          <strong>Setup (one time)</strong><br>
+          Paste Google Apps Script Web App URL:
+          <input type="url" id="script-url" placeholder="https://script.google.com/macros/s/...../exec" />
+          <button class="btn primary" onclick="saveScriptUrl()">Save & Continue</button>
+        </div>
+
+        <div id="role-section" style="display:none; width:100%;">
+          <div class="role-cards">
+            <button class="role-card" onclick="selectRole('manager')">
+              <div class="role-icon">👔</div>
+              <h2>Manager</h2>
+              <p>View all reports • Export Excel • Backup</p>
+            </button>
+          </div>
+
+          <div style="margin:1.2rem 0 0.5rem; color:var(--text-muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.4px;">Select Section (Engineer)</div>
+          <div class="form-group" style="padding:0; margin-bottom:0.9rem;">
+            <select id="section-select" onchange="onSectionSelect(this.value)" style="width:100%; background:var(--surface); border:1px solid var(--surface-2); border-radius:10px; padding:0.9rem 1rem; color:var(--text); font-size:1rem;">
+              <option value="">-- Choose Section --</option>
+              <option value="sampling">🔬 Sampling Department</option>
+              <option value="maintenance">🔧 Printer Maintenance</option>
+              <option value="inhouse">👷 Inhouse Engineer Activity</option>
+              <option value="ink">🧪 Ink Testing</option>
+              <option value="dispatch">🚚 Printer Dispatch</option>
+            </select>
+          </div>
+          <button class="change-url-btn" onclick="showConfig()">Change Script URL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MANAGER ==================== -->
+    <section id="manager-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Manager</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="exportCurrent()">⬇</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-module="sampling" onclick="managerSwitch('sampling')">Sampling</button>
+        <button class="tab" data-module="maintenance" onclick="managerSwitch('maintenance')">Maintenance</button>
+        <button class="tab" data-module="inhouse" onclick="managerSwitch('inhouse')">Inhouse</button>
+        <button class="tab" data-module="ink" onclick="managerSwitch('ink')">Ink</button>
+        <button class="tab" data-module="dispatch" onclick="managerSwitch('dispatch')">Dispatch</button>
+      </div>
+      <div class="tabs" id="manager-subtabs">
+        <button class="tab active" data-tab="all" onclick="managerSubTab('all')">All</button>
+        <button class="tab" data-tab="pending" onclick="managerSubTab('pending')">Pending / Ongoing</button>
+        <button class="tab" data-tab="completed" onclick="managerSubTab('completed')">Completed</button>
+      </div>
+      <div id="manager-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+      <div class="bottom-bar" style="flex-wrap:wrap; gap:0.4rem;">
+        <button class="btn outline" onclick="exportCurrent()">⬇ Export Excel</button>
+        <button class="btn outline" onclick="backupAllData()">☁ Backup All</button>
+        <button class="btn outline" onclick="document.getElementById('restore-file').click()">♻ Restore</button>
+        <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreAllData(this)" />
+      </div>
+    </section>
+
+    <!-- ==================== SAMPLING DEPARTMENT ==================== -->
+    <section id="sampling-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Sampling Department</h1>
+        <div class="header-actions">
+          <span class="badge" id="samp-pending-count">0</span>
+          <button class="icon-btn" onclick="showCreateSampling()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="pending" onclick="sampTab('pending')">To Do</button>
+        <button class="tab" data-tab="completed" onclick="sampTab('completed')">Done</button>
+        <button class="tab" data-tab="all" onclick="sampTab('all')">All</button>
+      </div>
+      <div id="sampling-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== PRINTER MAINTENANCE ==================== -->
+    <section id="maintenance-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Printer Maintenance</h1>
+        <div class="header-actions">
+          <span class="badge" id="mnt-open-count">0</span>
+          <button class="icon-btn" onclick="showCreateMaintenance()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="new" onclick="mntTab('new')">New</button>
+        <button class="tab" data-tab="in_progress" onclick="mntTab('in_progress')">In Progress</button>
+        <button class="tab" data-tab="completed" onclick="mntTab('completed')">Completed</button>
+      </div>
+      <div id="maintenance-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== INHOUSE ENGINEER ACTIVITY ==================== -->
+    <section id="inhouse-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Inhouse Engineer</h1>
+        <div class="header-actions">
+          <span class="badge" id="inh-pending-count">0</span>
+          <button class="icon-btn" onclick="showCreateInhouse()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="pending" onclick="inhTab('pending')">Ongoing</button>
+        <button class="tab" data-tab="completed" onclick="inhTab('completed')">Completed</button>
+        <button class="tab" data-tab="all" onclick="inhTab('all')">All</button>
+      </div>
+      <div id="inhouse-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== INK TESTING ==================== -->
+    <section id="ink-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Ink Testing</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="showCreateInk()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="all" onclick="inkTab('all')">All</button>
+        <button class="tab" data-tab="pass" onclick="inkTab('pass')">Pass</button>
+        <button class="tab" data-tab="fail" onclick="inkTab('fail')">Fail</button>
+      </div>
+      <div id="ink-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== PRINTER DISPATCH ==================== -->
+    <section id="dispatch-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Printer Dispatch</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="showCreateDispatch()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="all" onclick="dispatchTab('all')">All</button>
+      </div>
+      <div id="dispatch-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ========== CREATE SAMPLING MODAL ========== -->
+    <div id="create-samp-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Sampling Request</h2>
+          <button class="close-btn" onclick="hideModal('create-samp-modal')">×</button>
+        </div>
+        <form onsubmit="createSampling(event)">
+          <div class="form-group">
+            <label>Sample / Job ID *</label>
+            <input type="text" id="samp-id" required placeholder="e.g. PS-2025-001" />
+          </div>
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea id="samp-desc" required rows="3" placeholder="What needs to be sampled?"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="samp-priority">
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <button type="submit" class="btn primary full" id="samp-create-btn">Create Request</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE MAINTENANCE MODAL ========== -->
+    <div id="create-mnt-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Maintenance Job</h2>
+          <button class="close-btn" onclick="hideModal('create-mnt-modal')">×</button>
+        </div>
+        <form onsubmit="createMaintenance(event)">
+          <div class="form-group">
+            <label>Customer Name *</label>
+            <input type="text" id="mnt-customer" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Place *</label>
+              <input type="text" id="mnt-place" required />
+            </div>
+            <div class="form-group">
+              <label>Requested By</label>
+              <input type="text" id="mnt-requestedby" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Printer Model *</label>
+              <input type="text" id="mnt-model" required />
+            </div>
+            <div class="form-group">
+              <label>Serial No. *</label>
+              <input type="text" id="mnt-serial" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="mnt-date" />
+            </div>
+            <div class="form-group">
+              <label>Engineer Name *</label>
+              <input type="text" id="mnt-engineer" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Current Printer Condition / Problem *</label>
+            <textarea id="mnt-condition" required rows="3" placeholder="Describe the problem and current condition of the printer..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="mnt-create-btn">Create Job</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE INHOUSE ACTIVITY MODAL ========== -->
+    <div id="create-inh-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Inhouse Activity</h2>
+          <button class="close-btn" onclick="hideModal('create-inh-modal')">×</button>
+        </div>
+        <form onsubmit="createInhouse(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="inh-engineer" required placeholder="Your name" />
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" id="inh-startdate" required />
+          </div>
+          <div class="form-group">
+            <label>Type of Activity *</label>
+            <select id="inh-type" required>
+              <option value="">Select type...</option>
+              <option value="Printer repair">Printer repair</option>
+              <option value="Dispatch">Dispatch</option>
+              <option value="Assembly">Assembly</option>
+              <option value="Sampling">Sampling</option>
+              <option value="Installation">Installation</option>
+              <option value="Testing">Testing</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group" id="inh-type-other-wrap" style="display:none;">
+            <label>Specify Other Type</label>
+            <input type="text" id="inh-type-other" placeholder="Enter activity type" />
+          </div>
+          <div class="form-group">
+            <label>Work Description *</label>
+            <textarea id="inh-desc" required rows="3" placeholder="Describe the work to be done..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="inh-create-btn">Create Activity (Pending)</button>
+        </form>
+      </div>
+    </div>
+
+
+    <!-- ========== CREATE INK TESTING MODAL ========== -->
+    <div id="create-ink-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Ink Testing</h2>
+          <button class="close-btn" onclick="hideModal('create-ink-modal')">×</button>
+        </div>
+        <form onsubmit="createInk(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="ink-engineer" required />
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="ink-date" required />
+          </div>
+          <div class="form-group">
+            <label>Ink Part Number *</label>
+            <input type="text" id="ink-part" required placeholder="e.g. INK-2026-01" />
+          </div>
+          <div class="form-group">
+            <label>Color *</label>
+            <input type="text" id="ink-color" required placeholder="e.g. Cyan / Magenta / Black" />
+          </div>
+          <div class="form-group">
+            <label>Testing Results *</label>
+            <textarea id="ink-results" required rows="3" placeholder="Describe test results..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Result *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="ink-btn-pass" onclick="setInkResult('pass')">✅ Pass</button>
+              <button type="button" class="btn" id="ink-btn-fail" onclick="setInkResult('fail')">❌ Fail</button>
+            </div>
+          </div>
+          <button type="submit" class="btn primary full" id="ink-create-btn">Submit Report</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE DISPATCH MODAL ========== -->
+    <div id="create-dispatch-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Printer Dispatch</h2>
+          <button class="close-btn" onclick="hideModal('create-dispatch-modal')">×</button>
+        </div>
+        <form onsubmit="createDispatch(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="disp-engineer" required />
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="disp-date" required />
+          </div>
+          <div class="form-group">
+            <label>Customer Name *</label>
+            <input type="text" id="disp-customer" required />
+          </div>
+          <div class="form-group">
+            <label>Attachment (Image or PDF)</label>
+            <div class="photo-placeholder" id="disp-file-box" onclick="document.getElementById('disp-file-input').click()">
+              <span style="font-size:1.6rem">📎</span>
+              <span id="disp-file-label">Tap to upload Image / PDF</span>
+              <input type="file" id="disp-file-input" accept="image/*,application/pdf" style="display:none" onchange="previewDispatchFile(this)">
+            </div>
+            <img id="disp-preview" class="photo-preview" style="display:none">
+          </div>
+          <div class="form-group">
+            <label>Remarks</label>
+            <textarea id="disp-remarks" rows="2" placeholder="Optional notes..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="disp-create-btn">Submit Dispatch</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== DETAIL / WORK MODAL ========== -->
+    <div id="detail-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="detail-title">Details</h2>
+          <button class="close-btn" onclick="hideModal('detail-modal')">×</button>
+        </div>
+        <div id="detail-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script>
+    let SCRIPT_URL = localStorage.getItem('sampling_script_url') || '';
+    let currentRole = null;
+    let managerModule = 'sampling';   // sampling | maintenance | inhouse
+    let managerSub = 'all';
+    let sampCurrentTab = 'pending';
+    let mntCurrentTab = 'new';
+    let inhCurrentTab = 'pending';
+    let samplingData = [];
+    let maintenanceData = [];
+    let inhouseData = [];
+    let inkData = [];
+    let dispatchData = [];
+    let inkCurrentTab = 'all';
+    let dispatchCurrentTab = 'all';
+    let window_inkResult = null;
+    let window_dispFileData = null;
+    let window_dispFileName = null;
+    let window_dispFileMime = null;
+    let refreshTimer = null;
+    let currentSpares = [];          // temporary while editing a job
+    let editingMntId = null;
+
+    // ---------- INIT ----------
+    window.onload = function() {
+      if (SCRIPT_URL) {
+        document.getElementById('config-section').style.display = 'none';
+        document.getElementById('role-section').style.display = 'block';
+        document.getElementById('script-url').value = SCRIPT_URL;
+      }
+      // default date
+      const today = new Date().toISOString().slice(0,10);
+      const dateInput = document.getElementById('mnt-date');
+      if (dateInput) dateInput.value = today;
+      const inhStart = document.getElementById('inh-startdate');
+      if (inhStart) inhStart.value = today;
+      const inkDate = document.getElementById('ink-date');
+      if (inkDate) inkDate.value = today;
+      const dispDate = document.getElementById('disp-date');
+      if (dispDate) dispDate.value = today;
+
+      // Activity type Other handler
+      const typeSelect = document.getElementById('inh-type');
+      if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+          const otherWrap = document.getElementById('inh-type-other-wrap');
+          otherWrap.style.display = this.value === 'Other' ? 'block' : 'none';
+        });
+      }
+    };
+
+    function saveScriptUrl() {
+      const url = document.getElementById('script-url').value.trim();
+      if (!url || !url.includes('script.google.com')) {
+        showToast('Please paste a valid Script URL', 'error'); return;
+      }
+      SCRIPT_URL = url;
+      localStorage.setItem('sampling_script_url', url);
+      document.getElementById('config-section').style.display = 'none';
+      document.getElementById('role-section').style.display = 'block';
+      showToast('Saved', 'success');
+    }
+    function showConfig() {
+      document.getElementById('role-section').style.display = 'none';
+      document.getElementById('config-section').style.display = 'block';
+    }
+
+    // ---------- API ----------
+    async function api(action, data = {}) {
+      if (!SCRIPT_URL) throw new Error('Script URL not set');
+
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action, ...data }),
+        headers: { 'Content-Type': 'text/plain' },
+        redirect: 'follow'
+      });
+
+      const text = await res.text();
+
+      if (!res.ok) {
+        throw new Error('Server error ' + res.status + ': ' + text.slice(0, 120));
+      }
+
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        // Script returned HTML or plain text instead of JSON
+        throw new Error('Invalid response from script. Make sure you deployed as Web App (Anyone) and used the /exec URL.');
+      }
+    }
+
+    // ---------- ROLE ----------
+    function onSectionSelect(val) {
+      if (!val) return;
+      selectRole(val);
+      // reset dropdown
+      setTimeout(() => { const s = document.getElementById('section-select'); if (s) s.value = ''; }, 300);
+    }
+
+    function selectRole(role) {
+      if (!SCRIPT_URL) { showToast('Save Script URL first', 'error'); return; }
+      currentRole = role;
+      document.getElementById('role-screen').classList.remove('active');
+      if (role === 'manager') {
+        document.getElementById('manager-screen').classList.add('active');
+        managerModule = 'sampling'; managerSub = 'all';
+        document.querySelectorAll('#manager-screen .tabs:first-of-type .tab').forEach(t => t.classList.toggle('active', t.dataset.module === 'sampling'));
+      } else if (role === 'sampling') {
+        document.getElementById('sampling-screen').classList.add('active');
+        sampCurrentTab = 'pending';
+      } else if (role === 'maintenance') {
+        document.getElementById('maintenance-screen').classList.add('active');
+        mntCurrentTab = 'new';
+      } else if (role === 'inhouse') {
+        document.getElementById('inhouse-screen').classList.add('active');
+        inhCurrentTab = 'pending';
+      } else if (role === 'ink') {
+        document.getElementById('ink-screen').classList.add('active');
+        inkCurrentTab = 'all';
+      } else if (role === 'dispatch') {
+        document.getElementById('dispatch-screen').classList.add('active');
+        dispatchCurrentTab = 'all';
+      }
+      loadAll();
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(loadAll, 25000);
+    }
+    function goToRoleSelect() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      currentRole = null;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('role-screen').classList.add('active');
+      hideModal('detail-modal');
+      hideModal('create-samp-modal');
+      hideModal('create-mnt-modal');
+      hideModal('create-inh-modal');
+      hideModal('create-ink-modal');
+      hideModal('create-dispatch-modal');
+    }
+
+    // ---------- LOAD ----------
+    async function loadAll() {
+      try {
+        const [sampRes, mntRes, inhRes, inkRes, dispRes] = await Promise.all([
+          api('list'),
+          api('listMaintenance'),
+          api('listInhouse'),
+          api('listInk'),
+          api('listDispatch')
+        ]);
+        if (sampRes.success) samplingData = sampRes.data || [];
+        if (mntRes.success) maintenanceData = mntRes.data || [];
+        if (inhRes.success) {
+          inhouseData = (inhRes.data || []).map(r => {
+            const status = (r.status || '').toLowerCase().trim();
+            return {
+              ...r,
+              status: (status === 'completed' || status === 'complete') ? 'completed' : 'pending',
+              startDate: r.startDate || r.activityDate || r.createdAt || '',
+              completionDate: r.completionDate || '',
+              workDoneReport: r.workDoneReport || r.workDone || ''
+            };
+          });
+        }
+        if (inkRes.success) inkData = inkRes.data || [];
+        if (dispRes.success) dispatchData = dispRes.data || [];
+        renderCurrent();
+      } catch (e) {
+        console.error(e);
+        showToast(e.message || 'Connection error', 'error');
+      }
+    }
+    function renderCurrent() {
+      if (currentRole === 'manager') renderManager();
+      else if (currentRole === 'sampling') renderSampling();
+      else if (currentRole === 'maintenance') renderMaintenance();
+      else if (currentRole === 'inhouse') renderInhouse();
+      else if (currentRole === 'ink') renderInk();
+      else if (currentRole === 'dispatch') renderDispatch();
+    }
+
+    // ---------- MANAGER ----------
+    function managerSwitch(mod) {
+      managerModule = mod;
+      document.querySelectorAll('#manager-screen .tabs:first-of-type .tab').forEach(t => t.classList.toggle('active', t.dataset.module === mod));
+      // For Inhouse default to Pending/Ongoing, others stay on All
+      managerSub = (mod === 'inhouse') ? 'pending' : 'all';
+      document.querySelectorAll('#manager-subtabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === managerSub));
+      renderManager();
+    }
+    function managerSubTab(tab) {
+      managerSub = tab;
+      document.querySelectorAll('#manager-subtabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderManager();
+    }
+    function renderManager() {
+      const box = document.getElementById('manager-list');
+      let list = [];
+      if (managerModule === 'sampling') {
+        list = samplingData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed' || r.status === 'failed');
+      } else if (managerModule === 'maintenance') {
+        list = maintenanceData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'new' || r.status === 'in_progress');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed');
+      } else if (managerModule === 'inhouse') {
+        list = inhouseData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed');
+      } else if (managerModule === 'ink') {
+        list = inkData;
+        if (managerSub === 'pending') list = list.filter(r => r.result === 'fail'); // treat fail as needing attention
+        else if (managerSub === 'completed') list = list.filter(r => r.result === 'pass');
+      } else if (managerModule === 'dispatch') {
+        list = dispatchData;
+      }
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No records</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(r => {
+        if (managerModule === 'sampling') return sampCard(r);
+        if (managerModule === 'maintenance') return mntCard(r);
+        if (managerModule === 'inhouse') return inhCard(r);
+        if (managerModule === 'ink') return inkCard(r);
+        return dispatchCard(r);
+      }).join('');
+    }
+
+    // ---------- SAMPLING UI ----------
+    function sampTab(tab) {
+      sampCurrentTab = tab;
+      document.querySelectorAll('#sampling-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderSampling();
+    }
+    function renderSampling() {
+      const box = document.getElementById('sampling-list');
+      let list = samplingData;
+      if (sampCurrentTab === 'pending') list = list.filter(r => r.status === 'pending');
+      else if (sampCurrentTab === 'completed') list = list.filter(r => r.status === 'completed' || r.status === 'failed');
+      const pendingCount = samplingData.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('samp-pending-count');
+      badge.textContent = pendingCount;
+      badge.style.display = pendingCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">✅</div><p>No items</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(sampCard).join('');
+    }
+    function sampCard(r) {
+      const st = r.status === 'completed' ? 'completed' : (r.status === 'failed' ? 'failed' : 'pending');
+      const label = r.status === 'completed' ? 'Pass' : (r.status === 'failed' ? 'Fail' : 'Pending');
+      return `<div class="card ${st}" onclick="openSamplingDetail('${r.id}')">
+        <div class="card-header"><span class="card-id">${esc(r.sampleId)}</span>
+          <span class="card-status ${st}">${label}</span></div>
+        <div class="card-desc">${esc(r.description)}</div>
+        <div class="card-meta"><span>${formatDate(r.createdAt)}</span></div>
+      </div>`;
+    }
+    function showCreateSampling() {
+      document.getElementById('samp-id').value = '';
+      document.getElementById('samp-desc').value = '';
+      document.getElementById('samp-priority').value = 'normal';
+      document.getElementById('create-samp-modal').classList.remove('hidden');
+    }
+    async function createSampling(e) {
+      e.preventDefault();
+      const btn = document.getElementById('samp-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        const res = await api('create', {
+          sampleId: document.getElementById('samp-id').value.trim(),
+          description: document.getElementById('samp-desc').value.trim(),
+          priority: document.getElementById('samp-priority').value,
+          createdBy: currentRole
+        });
+        if (res.success) {
+          hideModal('create-samp-modal');
+          showToast('Request created', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Request'; }
+    }
+
+    // ---------- MAINTENANCE UI ----------
+    function mntTab(tab) {
+      mntCurrentTab = tab;
+      document.querySelectorAll('#maintenance-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderMaintenance();
+    }
+    function renderMaintenance() {
+      const box = document.getElementById('maintenance-list');
+      let list = maintenanceData.filter(r => r.status === mntCurrentTab);
+      const openCount = maintenanceData.filter(r => r.status === 'new' || r.status === 'in_progress').length;
+      const badge = document.getElementById('mnt-open-count');
+      badge.textContent = openCount;
+      badge.style.display = openCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🔧</div><p>No jobs in this tab</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(mntCard).join('');
+    }
+    function mntCard(r) {
+      const st = r.status || 'new';
+      const label = st === 'new' ? 'New' : (st === 'in_progress' ? 'In Progress' : 'Completed');
+      return `<div class="card ${st}" onclick="openMaintenanceDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.customerName)} • ${esc(r.printerModel)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.serialNo)} • ${esc(r.currentCondition)}</div>
+        <div class="card-meta">
+          <span>${esc(r.engineerName)}</span>
+          <span>${formatDate(toDateInputValue(r.requestDate) || r.requestDate || r.createdAt)}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateMaintenance() {
+      document.getElementById('mnt-customer').value = '';
+      document.getElementById('mnt-place').value = '';
+      document.getElementById('mnt-requestedby').value = '';
+      document.getElementById('mnt-model').value = '';
+      document.getElementById('mnt-serial').value = '';
+      document.getElementById('mnt-engineer').value = '';
+      document.getElementById('mnt-condition').value = '';
+      document.getElementById('mnt-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('create-mnt-modal').classList.remove('hidden');
+    }
+    async function createMaintenance(e) {
+      e.preventDefault();
+      const btn = document.getElementById('mnt-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        const res = await api('createMaintenance', {
+          customerName: document.getElementById('mnt-customer').value.trim(),
+          place: document.getElementById('mnt-place').value.trim(),
+          requestedBy: document.getElementById('mnt-requestedby').value.trim(),
+          printerModel: document.getElementById('mnt-model').value.trim(),
+          serialNo: document.getElementById('mnt-serial').value.trim(),
+          requestDate: toDateInputValue(document.getElementById('mnt-date').value) || document.getElementById('mnt-date').value,
+          engineerName: document.getElementById('mnt-engineer').value.trim(),
+          currentCondition: document.getElementById('mnt-condition').value.trim()
+        });
+        if (res.success) {
+          hideModal('create-mnt-modal');
+          showToast('Job created', 'success');
+          // Force switch to New tab
+          mntCurrentTab = 'new';
+          document.querySelectorAll('#maintenance-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'new'));
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Job'; }
+    }
+
+    // ---------- INHOUSE ENGINEER ACTIVITY UI ----------
+    function inhTab(tab) {
+      inhCurrentTab = tab;
+      document.querySelectorAll('#inhouse-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderInhouse();
+    }
+    function renderInhouse() {
+      const box = document.getElementById('inhouse-list');
+      let list = inhouseData;
+      if (inhCurrentTab === 'pending') list = list.filter(r => r.status === 'pending');
+      else if (inhCurrentTab === 'completed') list = list.filter(r => r.status === 'completed');
+      const pendingCount = inhouseData.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('inh-pending-count');
+      badge.textContent = pendingCount;
+      badge.style.display = pendingCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">👷</div><p>No activities in this tab</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(inhCard).join('');
+    }
+    function inhCard(r) {
+      const st = (r.status === 'completed') ? 'completed' : 'pending';
+      const label = st === 'completed' ? 'Completed' : 'Ongoing';
+      const start = r.startDate || r.activityDate || r.createdAt || '';
+      return `<div class="card ${st}" onclick="openInhouseDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.engineerName)} • ${esc(r.activityType)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.description)}</div>
+        <div class="card-meta">
+          <span>Start: ${formatDate(start)}</span>
+          <span>${st === 'completed' ? 'Done: ' + formatDate(r.completionDate) : 'Pending'}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateInhouse() {
+      document.getElementById('inh-engineer').value = '';
+      document.getElementById('inh-startdate').value = new Date().toISOString().slice(0,10);
+      document.getElementById('inh-type').value = '';
+      document.getElementById('inh-type-other').value = '';
+      document.getElementById('inh-type-other-wrap').style.display = 'none';
+      document.getElementById('inh-desc').value = '';
+      document.getElementById('create-inh-modal').classList.remove('hidden');
+    }
+    async function createInhouse(e) {
+      e.preventDefault();
+      const btn = document.getElementById('inh-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        let activityType = document.getElementById('inh-type').value;
+        if (activityType === 'Other') {
+          activityType = document.getElementById('inh-type-other').value.trim() || 'Other';
+        }
+        const startDateVal = document.getElementById('inh-startdate').value; // already YYYY-MM-DD from input
+        const res = await api('createInhouse', {
+          engineerName: document.getElementById('inh-engineer').value.trim(),
+          startDate: startDateVal,
+          activityType: activityType,
+          description: document.getElementById('inh-desc').value.trim(),
+          status: 'pending'
+        });
+        if (res.success) {
+          hideModal('create-inh-modal');
+          showToast('Activity created in Ongoing', 'success');
+          // Force switch to Ongoing tab and refresh
+          inhCurrentTab = 'pending';
+          document.querySelectorAll('#inhouse-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'pending'));
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Activity (Pending)'; }
+    }
+
+
+    // ---------- INK TESTING UI ----------
+    function inkTab(tab) {
+      inkCurrentTab = tab;
+      document.querySelectorAll('#ink-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderInk();
+    }
+    function renderInk() {
+      const box = document.getElementById('ink-list');
+      let list = inkData;
+      if (inkCurrentTab === 'pass') list = list.filter(r => r.result === 'pass');
+      else if (inkCurrentTab === 'fail') list = list.filter(r => r.result === 'fail');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🧪</div><p>No ink tests</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(inkCard).join('');
+    }
+    function inkCard(r) {
+      const st = r.result === 'pass' ? 'completed' : 'failed';
+      const label = r.result === 'pass' ? 'Pass' : 'Fail';
+      return `<div class="card ${st}" onclick="openInkDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.inkPartNumber)} • ${esc(r.color)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.testingResults)}</div>
+        <div class="card-meta">
+          <span>${esc(r.engineerName)}</span>
+          <span>${formatDate(r.testDate || r.createdAt)}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateInk() {
+      document.getElementById('ink-engineer').value = '';
+      document.getElementById('ink-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('ink-part').value = '';
+      document.getElementById('ink-color').value = '';
+      document.getElementById('ink-results').value = '';
+      window._inkResult = null;
+      const p = document.getElementById('ink-btn-pass');
+      const f = document.getElementById('ink-btn-fail');
+      if (p) { p.classList.remove('active','pass'); }
+      if (f) { f.classList.remove('active','fail'); }
+      document.getElementById('create-ink-modal').classList.remove('hidden');
+    }
+    function setInkResult(val) {
+      window._inkResult = val;
+      const p = document.getElementById('ink-btn-pass');
+      const f = document.getElementById('ink-btn-fail');
+      if (p) { p.classList.toggle('active', val==='pass'); p.classList.toggle('pass', val==='pass'); }
+      if (f) { f.classList.toggle('active', val==='fail'); f.classList.toggle('fail', val==='fail'); }
+    }
+    async function createInk(e) {
+      e.preventDefault();
+      if (!window._inkResult) { showToast('Select Pass or Fail', 'error'); return; }
+      const btn = document.getElementById('ink-create-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        const res = await api('createInk', {
+          engineerName: document.getElementById('ink-engineer').value.trim(),
+          testDate: document.getElementById('ink-date').value,
+          inkPartNumber: document.getElementById('ink-part').value.trim(),
+          color: document.getElementById('ink-color').value.trim(),
+          testingResults: document.getElementById('ink-results').value.trim(),
+          result: window._inkResult
+        });
+        if (res.success) {
+          hideModal('create-ink-modal');
+          showToast('Ink test submitted', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast(err.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Report'; }
+    }
+    function openInkDetail(id) {
+      const r = inkData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = (r.inkPartNumber || '') + ' • ' + (r.color || '');
+      const canEdit = currentRole === 'ink' || currentRole === 'manager';
+      if (canEdit) {
+        document.getElementById('detail-body').innerHTML = `
+          <div class="form-group"><label>Engineer Name *</label><input type="text" id="edit-ink-engineer" value="${esc(r.engineerName)}" /></div>
+          <div class="form-group"><label>Date *</label><input type="date" id="edit-ink-date" value="${toDateInputValue(r.testDate)}" /></div>
+          <div class="form-group"><label>Ink Part Number *</label><input type="text" id="edit-ink-part" value="${esc(r.inkPartNumber)}" /></div>
+          <div class="form-group"><label>Color *</label><input type="text" id="edit-ink-color" value="${esc(r.color)}" /></div>
+          <div class="form-group"><label>Testing Results *</label><textarea id="edit-ink-results" rows="3">${esc(r.testingResults)}</textarea></div>
+          <div class="form-group"><label>Result *</label>
+            <select id="edit-ink-result">
+              <option value="pass" ${r.result==='pass'?'selected':''}>Pass</option>
+              <option value="fail" ${r.result==='fail'?'selected':''}>Fail</option>
+            </select>
+          </div>
+          <button class="btn success full" id="save-ink-btn" onclick="saveInkEdit('${r.id}')">💾 Save Changes</button>`;
+      } else {
+        document.getElementById('detail-body').innerHTML = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.testDate || r.createdAt)}</span></div>
+          <div class="detail-row"><span class="label">Part Number</span><span class="value">${esc(r.inkPartNumber)}</span></div>
+          <div class="detail-row"><span class="label">Color</span><span class="value">${esc(r.color)}</span></div>
+          <div class="detail-row"><span class="label">Result</span><span class="value">${r.result === 'pass' ? 'Pass' : 'Fail'}</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Testing Results</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.testingResults)}</span>
+          </div>
+        </div>`;
+      }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    async function saveInkEdit(id) {
+      const btn = document.getElementById('save-ink-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateInk', {
+          id,
+          engineerName: document.getElementById('edit-ink-engineer').value.trim(),
+          testDate: document.getElementById('edit-ink-date').value,
+          inkPartNumber: document.getElementById('edit-ink-part').value.trim(),
+          color: document.getElementById('edit-ink-color').value.trim(),
+          testingResults: document.getElementById('edit-ink-results').value.trim(),
+          result: document.getElementById('edit-ink-result').value
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- PRINTER DISPATCH UI ----------
+    function dispatchTab(tab) {
+      dispatchCurrentTab = tab;
+      document.querySelectorAll('#dispatch-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderDispatch();
+    }
+    function renderDispatch() {
+      const box = document.getElementById('dispatch-list');
+      const list = dispatchData;
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🚚</div><p>No dispatch records</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(dispatchCard).join('');
+    }
+    function dispatchCard(r) {
+      return `<div class="card completed" onclick="openDispatchDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.customerName)}</span>
+          <span class="card-status completed">Dispatched</span>
+        </div>
+        <div class="card-desc">${esc(r.engineerName)} • ${esc(r.remarks || 'No remarks')}</div>
+        <div class="card-meta">
+          <span>${formatDate(r.dispatchDate || r.createdAt)}</span>
+          <span>${r.fileUrl ? '📎 File' : ''}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateDispatch() {
+      document.getElementById('disp-engineer').value = '';
+      document.getElementById('disp-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('disp-customer').value = '';
+      document.getElementById('disp-remarks').value = '';
+      window._dispFileData = null;
+      window._dispFileName = null;
+      window._dispFileMime = null;
+      document.getElementById('disp-file-label').textContent = 'Tap to upload Image / PDF';
+      document.getElementById('disp-preview').style.display = 'none';
+      document.getElementById('disp-file-box').style.display = 'flex';
+      document.getElementById('create-dispatch-modal').classList.remove('hidden');
+    }
+    function previewDispatchFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('File too large (max 8MB)', 'error');
+        return;
+      }
+      window._dispFileName = file.name;
+      window._dispFileMime = file.type || 'application/octet-stream';
+      const reader = new FileReader();
+      reader.onload = e => {
+        window._dispFileData = e.target.result;
+        document.getElementById('disp-file-label').textContent = file.name;
+        if (file.type.startsWith('image/')) {
+          // compress image a bit
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > 1200) { h = h * 1200 / w; w = 1200; }
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            window._dispFileData = c.toDataURL('image/jpeg', 0.75);
+            window._dispFileMime = 'image/jpeg';
+            document.getElementById('disp-preview').src = window._dispFileData;
+            document.getElementById('disp-preview').style.display = 'block';
+            document.getElementById('disp-file-box').style.display = 'none';
+          };
+          img.src = e.target.result;
+        } else {
+          document.getElementById('disp-preview').style.display = 'none';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    async function createDispatch(e) {
+      e.preventDefault();
+      const btn = document.getElementById('disp-create-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        let fileUrl = '';
+        let fileId = '';
+        let isImage = false;
+        if (window._dispFileData) {
+          const up = await api('uploadFile', {
+            fileBase64: window._dispFileData,
+            fileName: window._dispFileName || 'dispatch-file',
+            mimeType: window._dispFileMime || 'application/octet-stream'
+          });
+          if (!up.success) throw new Error(up.error || 'Upload failed');
+          fileUrl = up.fileUrl || up.imageUrl || up.viewUrl || '';
+          fileId = up.fileId || '';
+          isImage = !!up.isImage;
+        }
+        const res = await api('createDispatch', {
+          engineerName: document.getElementById('disp-engineer').value.trim(),
+          dispatchDate: document.getElementById('disp-date').value,
+          customerName: document.getElementById('disp-customer').value.trim(),
+          remarks: document.getElementById('disp-remarks').value.trim(),
+          fileUrl: fileUrl,
+          fileId: fileId,
+          isImage: isImage
+        });
+        if (res.success) {
+          hideModal('create-dispatch-modal');
+          showToast('Dispatch submitted', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast(err.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Dispatch'; }
+    }
+    function openDispatchDetail(id) {
+      const r = dispatchData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.customerName || 'Dispatch';
+      const canEdit = currentRole === 'dispatch' || currentRole === 'manager';
+
+      let fileHtml = '';
+      if (r.fileUrl || r.fileId) {
+        const fileId = r.fileId || '';
+        let imgUrl = r.fileUrl || '';
+        if (fileId) imgUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
+        const isLikelyImage = r.isImage === true || r.isImage === 'true' ||
+          /\.(jpg|jpeg|png|gif|webp|bmp)/i.test(String(r.fileUrl||'')) ||
+          String(r.fileUrl||'').includes('googleusercontent') ||
+          String(r.fileUrl||'').includes('uc?export=view');
+        if (isLikelyImage && imgUrl) {
+          fileHtml = `<div style="margin-top:0.6rem"><img src="${imgUrl}" class="photo-preview" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><a href="${r.fileUrl || imgUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem;display:none;">📎 Open Attachment</a></div>`;
+        } else {
+          const openUrl = r.fileUrl || (fileId ? ('https://drive.google.com/file/d/' + fileId + '/view') : '#');
+          fileHtml = `<a href="${openUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem">📎 Open Attachment</a>`;
+        }
+      }
+
+      if (canEdit) {
+        document.getElementById('detail-body').innerHTML = `
+          <div class="form-group"><label>Engineer Name *</label><input type="text" id="edit-disp-engineer" value="${esc(r.engineerName)}" /></div>
+          <div class="form-group"><label>Date *</label><input type="date" id="edit-disp-date" value="${toDateInputValue(r.dispatchDate)}" /></div>
+          <div class="form-group"><label>Customer Name *</label><input type="text" id="edit-disp-customer" value="${esc(r.customerName)}" /></div>
+          <div class="form-group"><label>Remarks</label><textarea id="edit-disp-remarks" rows="2">${esc(r.remarks||'')}</textarea></div>
+          ${fileHtml}
+          <button class="btn success full" style="margin-top:0.8rem" id="save-disp-btn" onclick="saveDispatchEdit('${r.id}')">💾 Save Changes</button>`;
+      } else {
+        document.getElementById('detail-body').innerHTML = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.dispatchDate || r.createdAt)}</span></div>
+          <div class="detail-row"><span class="label">Customer</span><span class="value">${esc(r.customerName)}</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Remarks</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.remarks || '—')}</span>
+          </div>
+          ${fileHtml}
+        </div>`;
+      }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    async function saveDispatchEdit(id) {
+      const btn = document.getElementById('save-disp-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateDispatch', {
+          id,
+          engineerName: document.getElementById('edit-disp-engineer').value.trim(),
+          dispatchDate: document.getElementById('edit-disp-date').value,
+          customerName: document.getElementById('edit-disp-customer').value.trim(),
+          remarks: document.getElementById('edit-disp-remarks').value.trim()
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- DETAIL VIEWS ----------
+    function openSamplingDetail(id) {
+      const r = samplingData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.sampleId;
+      const body = document.getElementById('detail-body');
+      let html = `<div class="detail-section">
+        <div class="detail-row"><span class="label">Status</span><span class="value">${r.status}</span></div>
+        <div class="detail-row"><span class="label">Created</span><span class="value">${formatDate(r.createdAt)}</span></div>
+        <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+          <span class="label">Description</span><span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+        </div>
+      </div>`;
+
+      if (r.status === 'pending' && (currentRole === 'sampling' || currentRole === 'manager')) {
+        html += `<div class="detail-section">
+          <div class="form-group" style="padding:0">
+            <label>Sample Photo / Attachment *</label>
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
+              <button type="button" class="btn outline" style="flex:1" onclick="document.getElementById('photo-camera-input').click()">📷 Camera</button>
+              <button type="button" class="btn outline" style="flex:1" onclick="document.getElementById('photo-file-input').click()">📎 Attach File</button>
+            </div>
+            <input type="file" id="photo-camera-input" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
+            <input type="file" id="photo-file-input" accept="image/*,application/pdf" style="display:none" onchange="previewPhoto(this)">
+            <div class="photo-placeholder" id="photo-box">
+              <span style="font-size:1.6rem">📷</span><span id="photo-box-label">Camera or JPG / PDF</span>
+            </div>
+            <img id="photo-preview" class="photo-preview" style="display:none">
+            <div id="photo-file-name" style="display:none; margin-top:0.4rem; color:var(--text-muted); font-size:0.85rem;"></div>
+          </div>
+          <div class="form-group" style="padding:0;margin-top:0.8rem">
+            <label>Measurements / Results</label>
+            <textarea id="measurements" rows="2"></textarea>
+          </div>
+          <div class="form-group" style="padding:0">
+            <label>Result *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="btn-pass" onclick="setResult('pass')">✅ Pass</button>
+              <button type="button" class="btn" id="btn-fail" onclick="setResult('fail')">❌ Fail</button>
+            </div>
+          </div>
+          <div class="form-group" style="padding:0">
+            <label>Comments</label>
+            <textarea id="comments" rows="2"></textarea>
+          </div>
+          <button class="btn success full" id="submit-btn" onclick="submitSampling('${r.id}')">Submit Report</button>
+        </div>`;
+      } else {
+        let attachHtml = '';
+        if (r.photoUrl) {
+          const isPdf = /\.pdf($|\?)/i.test(r.photoUrl) || String(r.photoUrl).includes('/view');
+          const isImg = /googleusercontent|uc\?export=view|\.(jpg|jpeg|png|gif|webp)/i.test(r.photoUrl);
+          if (isImg && !isPdf) {
+            attachHtml = `<img src="${r.photoUrl}" class="photo-preview" onerror="this.outerHTML='<a href=\'${r.photoUrl}\' target=_blank class=\'btn outline full\'>📎 Open Attachment</a>'">`;
+          } else {
+            attachHtml = `<a href="${r.photoUrl}" target="_blank" class="btn outline full" style="margin-top:0.4rem">📎 Open Attachment</a>`;
+          }
+        }
+        if (currentRole === 'sampling' || currentRole === 'manager') {
+          html += `<div class="form-group" style="padding:0 1rem"><label>Sample / Job ID</label><input type="text" id="edit-samp-id" value="${esc(r.sampleId||'')}" /></div>
+            <div class="form-group" style="padding:0 1rem"><label>Description</label><textarea id="edit-samp-desc" rows="2">${esc(r.description||'')}</textarea></div>
+            <div class="form-group" style="padding:0 1rem"><label>Measurements</label><textarea id="edit-samp-meas" rows="2">${esc(r.measurements||'')}</textarea></div>
+            <div class="form-group" style="padding:0 1rem"><label>Result</label>
+              <select id="edit-samp-result"><option value="pass" ${r.result==='pass'?'selected':''}>Pass</option><option value="fail" ${r.result==='fail'?'selected':''}>Fail</option></select>
+            </div>
+            <div class="form-group" style="padding:0 1rem"><label>Comments</label><textarea id="edit-samp-comments" rows="2">${esc(r.comments||'')}</textarea></div>
+            <div class="detail-section">${attachHtml}</div>
+            <button class="btn success full" id="save-samp-btn" onclick="saveSamplingEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          html += `<div class="detail-section">
+            ${attachHtml}
+            <div class="detail-row"><span class="label">Measurements</span><span class="value">${esc(r.measurements||'—')}</span></div>
+            <div class="detail-row"><span class="label">Result</span><span class="value">${r.result||'—'}</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Comments</span><span class="value" style="text-align:left">${esc(r.comments||'—')}</span>
+            </div>
+          </div>`;
+        }
+      }
+      body.innerHTML = html;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      window._selectedResult = null;
+      window._photoData = null;
+    }
+
+    function openMaintenanceDetail(id) {
+      const r = maintenanceData.find(x => x.id === id);
+      if (!r) return;
+      editingMntId = id;
+      currentSpares = Array.isArray(r.spares) ? [...r.spares] : [];
+      document.getElementById('detail-title').textContent = r.customerName + ' • ' + r.printerModel;
+      const body = document.getElementById('detail-body');
+
+      let html = `<div class="detail-section">
+        <div class="detail-row"><span class="label">Customer</span><span class="value">${esc(r.customerName)}</span></div>
+        <div class="detail-row"><span class="label">Place</span><span class="value">${esc(r.place)}</span></div>
+        <div class="detail-row"><span class="label">Model / Sr.No</span><span class="value">${esc(r.printerModel)} / ${esc(r.serialNo)}</span></div>
+        <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+        <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.requestDate)}</span></div>
+        <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+          <span class="label">Current Condition / Problem</span>
+          <span class="value" style="text-align:left;max-width:100%">${esc(r.currentCondition)}</span>
+        </div>
+      </div>`;
+
+      // Status actions
+      if (r.status === 'new' && currentRole === 'maintenance') {
+        html += `<div class="detail-section">
+          <button class="btn warning full" onclick="startJob('${r.id}')">▶ Create Job → Move to Work in Progress</button>
+        </div>`;
+      }
+
+      if (r.status === 'in_progress' && currentRole === 'maintenance') {
+        // Spares section
+        html += `<div class="section-title">Spares Used</div>
+          <div class="detail-section" id="spares-list">${renderSparesList()}</div>
+          <div class="form-group">
+            <label>Add Spare</label>
+            <input type="text" id="spare-name" placeholder="Spare name" />
+          </div>
+          <div class="form-group">
+            <input type="text" id="spare-desc" placeholder="Description (optional)" />
+          </div>
+          <button class="btn outline full" style="margin-top:0" onclick="addSpare()">＋ Add Spare</button>
+
+          <div class="section-title" style="margin-top:1rem">Work Done Report</div>
+          <div class="form-group">
+            <textarea id="work-done" rows="3" placeholder="Short summary of work done...">${esc(r.workDoneReport||'')}</textarea>
+          </div>
+
+          <div class="section-title">Remarks / Tags</div>
+          <div class="form-group">
+            <textarea id="remarks" rows="2" placeholder="Special comments...">${esc(r.remarks||'')}</textarea>
+          </div>
+
+          <div class="section-title">Closure</div>
+          <div class="form-group">
+            <label>Closing Date</label>
+            <input type="date" id="closure-date" value="${new Date().toISOString().slice(0,10)}" />
+          </div>
+          <div class="form-group">
+            <label>Printer Status *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="btn-ok" onclick="setPrinterStatus('Ok')">✅ Ok</button>
+              <button type="button" class="btn" id="btn-notok" onclick="setPrinterStatus('Not Ok')">❌ Not Ok</button>
+            </div>
+          </div>
+          <button class="btn success full" id="close-btn" onclick="closeJob('${r.id}')">Close Job → Move to Completed</button>
+        `;
+      }
+
+      if (r.status === 'completed') {
+        if (currentRole === 'maintenance' || currentRole === 'manager') {
+          html += `
+            <div class="form-group"><label>Customer</label><input type="text" id="edit-mnt-customer" value="${esc(r.customerName||'')}" /></div>
+            <div class="form-group"><label>Place</label><input type="text" id="edit-mnt-place" value="${esc(r.place||'')}" /></div>
+            <div class="form-group"><label>Request Date</label><input type="date" id="edit-mnt-date" value="${toDateInputValue(r.requestDate)}" /></div>
+            <div class="form-group"><label>Engineer</label><input type="text" id="edit-mnt-engineer" value="${esc(r.engineerName||'')}" /></div>
+            <div class="form-group"><label>Model</label><input type="text" id="edit-mnt-model" value="${esc(r.printerModel||'')}" /></div>
+            <div class="form-group"><label>Serial No</label><input type="text" id="edit-mnt-serial" value="${esc(r.serialNo||'')}" /></div>
+            <div class="form-group"><label>Condition / Problem</label><textarea id="edit-mnt-condition" rows="2">${esc(r.currentCondition||'')}</textarea></div>
+            <div class="form-group"><label>Work Done</label><textarea id="edit-mnt-work" rows="2">${esc(r.workDoneReport||'')}</textarea></div>
+            <div class="form-group"><label>Remarks</label><textarea id="edit-mnt-remarks" rows="2">${esc(r.remarks||'')}</textarea></div>
+            <div class="form-group"><label>Closure Date</label><input type="date" id="edit-mnt-closure" value="${toDateInputValue(r.closureDate)}" /></div>
+            <div class="form-group"><label>Printer Status</label>
+              <select id="edit-mnt-pstatus"><option value="Ok" ${r.printerStatus==='Ok'?'selected':''}>Ok</option><option value="Not Ok" ${r.printerStatus==='Not Ok'?'selected':''}>Not Ok</option></select>
+            </div>
+            <div class="section-title">Spares Used</div>
+            ${(Array.isArray(r.spares) && r.spares.length) ? r.spares.map(s => `
+              <div class="spare-item"><div class="info"><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description||'')}</div></div></div>`).join('') : '<p style="color:var(--text-muted);font-size:0.85rem;padding:0 1rem 0.5rem">No spares recorded</p>'}
+            <button class="btn success full" id="save-mnt-btn" onclick="saveMaintenanceEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          html += `<div class="detail-section">
+            <div class="detail-row"><span class="label">Status</span><span class="value">Completed</span></div>
+            <div class="detail-row"><span class="label">Printer Status</span><span class="value">${esc(r.printerStatus||'—')}</span></div>
+            <div class="detail-row"><span class="label">Closed On</span><span class="value">${formatDate(r.closureDate)}</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Work Done</span><span class="value" style="text-align:left">${esc(r.workDoneReport||'—')}</span>
+            </div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Remarks</span><span class="value" style="text-align:left">${esc(r.remarks||'—')}</span>
+            </div>
+          </div>`;
+        }
+      }
+
+      body.innerHTML = html;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      window._printerStatus = r.printerStatus || null;
+    }
+
+    function openInhouseDetail(id) {
+      const r = inhouseData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.engineerName + ' • ' + r.activityType;
+      const body = document.getElementById('detail-body');
+      const startVal = toDateInputValue(r.startDate || r.activityDate || r.createdAt);
+      const completionVal = toDateInputValue(r.completionDate);
+      const isCompleted = r.status === 'completed';
+
+      // ========== COMPLETED → editable for inhouse/manager ==========
+      if (isCompleted) {
+        if (currentRole === 'inhouse' || currentRole === 'manager') {
+          body.innerHTML = `
+            <div class="form-group"><label>Engineer Name</label><input type="text" id="edit-inh-engineer" value="${esc(r.engineerName)}" /></div>
+            <div class="form-group"><label>Start Date</label><input type="date" id="edit-inh-startdate" value="${startVal}" /></div>
+            <div class="form-group"><label>Completion Date</label><input type="date" id="edit-inh-completiondate" value="${completionVal}" /></div>
+            <div class="form-group"><label>Activity Type</label><input type="text" id="edit-inh-type-text" value="${esc(r.activityType)}" /></div>
+            <div class="form-group"><label>Work Description</label><textarea id="edit-inh-desc" rows="3">${esc(r.description)}</textarea></div>
+            <div class="form-group"><label>Work Done Report</label><textarea id="edit-inh-workdone" rows="3">${esc(r.workDoneReport||'')}</textarea></div>
+            <button class="btn success full" id="save-inh-btn" onclick="saveInhouseCompletedEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          body.innerHTML = `<div class="detail-section">
+            <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+            <div class="detail-row"><span class="label">Start Date</span><span class="value">${formatDate(r.startDate || r.activityDate || r.createdAt)}</span></div>
+            <div class="detail-row"><span class="label">Completion Date</span><span class="value">${formatDate(r.completionDate)}</span></div>
+            <div class="detail-row"><span class="label">Activity Type</span><span class="value">${esc(r.activityType)}</span></div>
+            <div class="detail-row"><span class="label">Status</span><span class="value">Completed</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+              <span class="label">Work Description</span>
+              <span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+            </div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem;margin-top:0.6rem">
+              <span class="label">Work Done Report</span>
+              <span class="value" style="text-align:left;max-width:100%">${esc(r.workDoneReport || '—')}</span>
+            </div>
+          </div>`;
+        }
+        document.getElementById('detail-modal').classList.remove('hidden');
+        return;
+      }
+
+      // ========== PENDING / ONGOING → editable ==========
+      if (currentRole === 'inhouse' || currentRole === 'manager') {
+        const today = toDateInputValue(new Date());
+        let html = `
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="edit-inh-engineer" value="${esc(r.engineerName)}" />
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" id="edit-inh-startdate" value="${startVal}" />
+          </div>
+          <div class="form-group">
+            <label>Type of Activity *</label>
+            <select id="edit-inh-type">
+              <option value="Printer repair" ${r.activityType==='Printer repair'?'selected':''}>Printer repair</option>
+              <option value="Dispatch" ${r.activityType==='Dispatch'?'selected':''}>Dispatch</option>
+              <option value="Assembly" ${r.activityType==='Assembly'?'selected':''}>Assembly</option>
+              <option value="Sampling" ${r.activityType==='Sampling'?'selected':''}>Sampling</option>
+              <option value="Installation" ${r.activityType==='Installation'?'selected':''}>Installation</option>
+              <option value="Testing" ${r.activityType==='Testing'?'selected':''}>Testing</option>
+              <option value="Other" ${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType)?'selected':''}>Other</option>
+            </select>
+          </div>
+          <div class="form-group" id="edit-inh-type-other-wrap" style="display:${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType)?'block':'none'}">
+            <label>Specify Other Type</label>
+            <input type="text" id="edit-inh-type-other" value="${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType) ? esc(r.activityType) : ''}" />
+          </div>
+          <div class="form-group">
+            <label>Work Description *</label>
+            <textarea id="edit-inh-desc" rows="3">${esc(r.description)}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Work Done Report</label>
+            <textarea id="edit-inh-workdone" rows="3" placeholder="Describe what was done before closing...">${esc(r.workDoneReport || '')}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Completion Date (auto-filled when you complete)</label>
+            <input type="date" id="edit-inh-completiondate" value="${completionVal || today}" />
+          </div>
+          <div class="detail-section" style="padding-top:0.4rem">
+            <button class="btn outline full" style="margin-bottom:0.5rem" id="save-inh-btn" onclick="saveInhouseChanges('${r.id}')">💾 Save Changes</button>
+            <button class="btn success full" id="mark-complete-btn" onclick="markInhouseComplete('${r.id}')">✅ Save & Mark as Completed</button>
+          </div>
+        `;
+        body.innerHTML = html;
+
+        const typeSelect = document.getElementById('edit-inh-type');
+        if (typeSelect) {
+          typeSelect.addEventListener('change', function() {
+            document.getElementById('edit-inh-type-other-wrap').style.display = this.value === 'Other' ? 'block' : 'none';
+          });
+        }
+      } else {
+        // Read-only view
+        let html = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Start Date</span><span class="value">${esc(startVal || formatDate(r.createdAt))}</span></div>
+          <div class="detail-row"><span class="label">Activity Type</span><span class="value">${esc(r.activityType)}</span></div>
+          <div class="detail-row"><span class="label">Status</span><span class="value">Ongoing</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Work Description</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+          </div>
+        </div>`;
+        body.innerHTML = html;
+      }
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    async function saveInhouseCompletedEdit(id) {
+      const btn = document.getElementById('save-inh-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateInhouse', {
+          id,
+          engineerName: document.getElementById('edit-inh-engineer').value.trim(),
+          startDate: document.getElementById('edit-inh-startdate').value,
+          completionDate: document.getElementById('edit-inh-completiondate').value,
+          activityType: document.getElementById('edit-inh-type-text').value.trim(),
+          description: document.getElementById('edit-inh-desc').value.trim(),
+          workDoneReport: document.getElementById('edit-inh-workdone').value.trim(),
+          status: 'completed'
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    async function saveInhouseChanges(id) {
+      const btn = document.getElementById('save-inh-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        let activityType = document.getElementById('edit-inh-type').value;
+        if (activityType === 'Other') {
+          activityType = (document.getElementById('edit-inh-type-other').value || '').trim() || 'Other';
+        }
+        const res = await api('updateInhouse', {
+          id,
+          engineerName: document.getElementById('edit-inh-engineer').value.trim(),
+          startDate: document.getElementById('edit-inh-startdate').value,
+          activityType: activityType,
+          description: document.getElementById('edit-inh-desc').value.trim(),
+          workDoneReport: document.getElementById('edit-inh-workdone').value.trim()
+        });
+        if (res.success) {
+          showToast('Changes saved – visible to Manager', 'success');
+          await loadAll();
+          openInhouseDetail(id);
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
+      }
+    }
+
+    function renderSparesList() {
+      if (!currentSpares.length) return '<p style="color:var(--text-muted);font-size:0.85rem">No spares added yet</p>';
+      return currentSpares.map((s, i) => `
+        <div class="spare-item">
+          <div class="info"><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description||'')}</div></div>
+          <button class="remove" onclick="removeSpare(${i})">×</button>
+        </div>`).join('');
+    }
+    function addSpare() {
+      const name = document.getElementById('spare-name').value.trim();
+      if (!name) { showToast('Enter spare name', 'error'); return; }
+      const desc = document.getElementById('spare-desc').value.trim();
+      currentSpares.push({ name, description: desc });
+      document.getElementById('spare-name').value = '';
+      document.getElementById('spare-desc').value = '';
+      document.getElementById('spares-list').innerHTML = renderSparesList();
+    }
+    function removeSpare(idx) {
+      currentSpares.splice(idx, 1);
+      document.getElementById('spares-list').innerHTML = renderSparesList();
+    }
+
+    async function startJob(id) {
+      const res = await api('updateMaintenance', { id, status: 'in_progress' });
+      if (res.success) {
+        showToast('Moved to Work in Progress', 'success');
+        hideModal('detail-modal');
+        loadAll();
+      } else showToast('Failed', 'error');
+    }
+
+    function setPrinterStatus(val) {
+      window._printerStatus = val;
+      document.getElementById('btn-ok').classList.toggle('active', val === 'Ok');
+      document.getElementById('btn-ok').classList.toggle('ok', val === 'Ok');
+      document.getElementById('btn-notok').classList.toggle('active', val === 'Not Ok');
+      document.getElementById('btn-notok').classList.toggle('notok', val === 'Not Ok');
+    }
+
+    async function closeJob(id) {
+      if (!window._printerStatus) { showToast('Select Ok or Not Ok', 'error'); return; }
+      const btn = document.getElementById('close-btn');
+      btn.disabled = true; btn.textContent = 'Closing...';
+      try {
+        const res = await api('updateMaintenance', {
+          id,
+          status: 'completed',
+          spares: currentSpares,
+          workDoneReport: document.getElementById('work-done').value.trim(),
+          remarks: document.getElementById('remarks').value.trim(),
+          closureDate: document.getElementById('closure-date').value,
+          printerStatus: window._printerStatus
+        });
+        if (res.success) {
+          showToast('Job closed successfully', 'success');
+          hideModal('detail-modal');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Close Job → Move to Completed'; }
+    }
+
+    async function markInhouseComplete(id) {
+      const btn = document.getElementById('mark-complete-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Completing...'; }
+      try {
+        let payload = { id, status: 'completed' };
+
+        const engEl = document.getElementById('edit-inh-engineer');
+        if (engEl) {
+          let activityType = document.getElementById('edit-inh-type').value;
+          if (activityType === 'Other') {
+            activityType = (document.getElementById('edit-inh-type-other').value || '').trim() || 'Other';
+          }
+          payload.engineerName = engEl.value.trim();
+          payload.startDate = document.getElementById('edit-inh-startdate').value; // YYYY-MM-DD
+          payload.activityType = activityType;
+          payload.description = document.getElementById('edit-inh-desc').value.trim();
+          payload.workDoneReport = document.getElementById('edit-inh-workdone').value.trim();
+          payload.completionDate = document.getElementById('edit-inh-completiondate').value || toDateInputValue(new Date());
+        } else {
+          payload.completionDate = toDateInputValue(new Date());
+        }
+
+        // Safety: never send empty completionDate when completing
+        if (!payload.completionDate) payload.completionDate = toDateInputValue(new Date());
+
+        const res = await api('updateInhouse', payload);
+        if (res.success) {
+          showToast('Marked as Completed', 'success');
+          hideModal('detail-modal');
+          await loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ Save & Mark as Completed'; }
+      }
+    }
+
+    // ---------- SAMPLING SUBMIT ----------
+    function setResult(val) {
+      window._selectedResult = val;
+      const p = document.getElementById('btn-pass');
+      const f = document.getElementById('btn-fail');
+      if (p) { p.classList.toggle('active', val==='pass'); p.classList.toggle('pass', val==='pass'); }
+      if (f) { f.classList.toggle('active', val==='fail'); f.classList.toggle('fail', val==='fail'); }
+    }
+    function previewPhoto(input) {
+      if (!input.files?.[0]) return;
+      const file = input.files[0];
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('File too large (max 8MB)', 'error');
+        return;
+      }
+      window._photoFileName = file.name;
+      window._photoMime = file.type || 'application/octet-stream';
+      window._photoIsPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name);
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        window._photoData = e.target.result;
+
+        if (window._photoIsPdf) {
+          // PDF selected
+          document.getElementById('photo-preview').style.display = 'none';
+          document.getElementById('photo-box').style.display = 'flex';
+          const label = document.getElementById('photo-box-label');
+          if (label) label.textContent = '📄 ' + file.name;
+          const nameEl = document.getElementById('photo-file-name');
+          if (nameEl) {
+            nameEl.style.display = 'block';
+            nameEl.textContent = 'Selected: ' + file.name;
+          }
+        } else {
+          // Image - compress
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > 1100) { h = h * 1100 / w; w = 1100; }
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            window._photoData = c.toDataURL('image/jpeg', 0.72);
+            window._photoMime = 'image/jpeg';
+            window._photoIsPdf = false;
+            document.getElementById('photo-preview').src = window._photoData;
+            document.getElementById('photo-preview').style.display = 'block';
+            document.getElementById('photo-box').style.display = 'none';
+            const nameEl = document.getElementById('photo-file-name');
+            if (nameEl) nameEl.style.display = 'none';
+          };
+          img.src = e.target.result;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    async function submitSampling(id) {
+      if (!window._selectedResult) { showToast('Select Pass or Fail', 'error'); return; }
+      if (!window._photoData) { showToast('Photo or attachment required', 'error'); return; }
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>';
+      try {
+        let photoUrl = '';
+        if (window._photoIsPdf) {
+          const up = await api('uploadFile', {
+            fileBase64: window._photoData,
+            fileName: window._photoFileName || (id + '.pdf'),
+            mimeType: 'application/pdf'
+          });
+          if (!up.success) throw new Error(up.error || 'Upload failed');
+          photoUrl = up.fileUrl || up.viewUrl || '';
+        } else {
+          const photoRes = await api('uploadPhoto', {
+            photoBase64: window._photoData,
+            fileName: (window._photoFileName || id) + '.jpg'
+          });
+          if (!photoRes.success) throw new Error(photoRes.error || 'Upload failed');
+          photoUrl = photoRes.photoUrl;
+        }
+
+        const res = await api('update', {
+          id,
+          status: window._selectedResult === 'pass' ? 'completed' : 'failed',
+          result: window._selectedResult,
+          measurements: document.getElementById('measurements').value.trim(),
+          comments: document.getElementById('comments').value.trim(),
+          photoUrl: photoUrl,
+          completedAt: new Date().toISOString(),
+          completedBy: currentRole
+        });
+        if (res.success) {
+          hideModal('detail-modal');
+          showToast('Submitted', 'success');
+          loadAll();
+        } else showToast('Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Report'; }
+    }
+
+    async function saveMaintenanceEdit(id) {
+      const btn = document.getElementById('save-mnt-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateMaintenance', {
+          id,
+          customerName: document.getElementById('edit-mnt-customer').value.trim(),
+          place: document.getElementById('edit-mnt-place').value.trim(),
+          requestDate: document.getElementById('edit-mnt-date').value,
+          engineerName: document.getElementById('edit-mnt-engineer').value.trim(),
+          printerModel: document.getElementById('edit-mnt-model').value.trim(),
+          serialNo: document.getElementById('edit-mnt-serial').value.trim(),
+          currentCondition: document.getElementById('edit-mnt-condition').value.trim(),
+          workDoneReport: document.getElementById('edit-mnt-work').value.trim(),
+          remarks: document.getElementById('edit-mnt-remarks').value.trim(),
+          closureDate: document.getElementById('edit-mnt-closure').value,
+          printerStatus: document.getElementById('edit-mnt-pstatus').value
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    async function saveSamplingEdit(id) {
+      const btn = document.getElementById('save-samp-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const result = document.getElementById('edit-samp-result').value;
+        const res = await api('update', {
+          id,
+          sampleId: document.getElementById('edit-samp-id').value.trim(),
+          description: document.getElementById('edit-samp-desc').value.trim(),
+          measurements: document.getElementById('edit-samp-meas').value.trim(),
+          comments: document.getElementById('edit-samp-comments').value.trim(),
+          result: result,
+          status: result === 'pass' ? 'completed' : 'failed'
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- EXPORT ----------
+    function exportCurrent() {
+      let data = [], filename = '', headers = [];
+      if (managerModule === 'sampling') {
+        data = samplingData.filter(r => r.status === 'completed' || r.status === 'failed');
+        filename = 'Sampling_Reports_';
+        headers = ['Sample ID','Description','Priority','Status','Result','Measurements','Comments','Created','Completed','Photo'];
+        if (!data.length) { showToast('No completed sampling reports', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.sampleId, r.description, r.priority, r.status, r.result,
+          r.measurements, r.comments, r.createdAt, r.completedAt, r.photoUrl
+        ]), filename);
+      } else if (managerModule === 'maintenance') {
+        data = maintenanceData.filter(r => r.status === 'completed');
+        filename = 'Maintenance_Reports_';
+        headers = ['Customer','Place','Requested By','Model','Serial No','Request Date','Engineer','Condition','Spares','Work Done','Remarks','Closure Date','Printer Status'];
+        if (!data.length) { showToast('No completed maintenance jobs', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.customerName, r.place, r.requestedBy, r.printerModel, r.serialNo,
+          r.requestDate, r.engineerName, r.currentCondition,
+          Array.isArray(r.spares) ? r.spares.map(s => s.name).join('; ') : '',
+          r.workDoneReport, r.remarks, r.closureDate, r.printerStatus
+        ]), filename);
+      } else if (managerModule === 'inhouse') {
+        data = inhouseData;
+        if (managerSub === 'pending') data = data.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') data = data.filter(r => r.status === 'completed');
+        filename = 'Inhouse_Engineer_Activity_';
+        headers = ['Engineer Name','Start Date','Completion Date','Activity Type','Work Description','Work Done Report','Status','Created At'];
+        if (!data.length) { showToast('No inhouse activities to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName,
+          r.startDate || r.activityDate || '',
+          r.completionDate || '',
+          r.activityType,
+          r.description,
+          r.workDoneReport || '',
+          r.status === 'completed' ? 'Completed' : 'Pending',
+          r.createdAt || ''
+        ]), filename);
+      } else if (managerModule === 'ink') {
+        data = inkData;
+        filename = 'Ink_Testing_';
+        headers = ['Engineer','Date','Ink Part Number','Color','Testing Results','Result','Created At'];
+        if (!data.length) { showToast('No ink tests to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName, r.testDate || '', r.inkPartNumber, r.color, r.testingResults, r.result, r.createdAt || ''
+        ]), filename);
+      } else if (managerModule === 'dispatch') {
+        data = dispatchData;
+        filename = 'Printer_Dispatch_';
+        headers = ['Engineer','Date','Customer','Remarks','File URL','Created At'];
+        if (!data.length) { showToast('No dispatch records to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName, r.dispatchDate || '', r.customerName, r.remarks || '', r.fileUrl || '', r.createdAt || ''
+        ]), filename);
+      }
+    }
+    function downloadCSV(headers, rows, prefix) {
+      let csv = headers.join(',') + '\n';
+      rows.forEach(row => {
+        csv += row.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = prefix + new Date().toISOString().slice(0,10) + '.csv';
+      a.click();
+      showToast('Excel file downloaded', 'success');
+    }
+
+    // ---------- BACKUP & RESTORE (Manager) ----------
+    async function backupAllData() {
+      try {
+        showToast('Creating backup...', '');
+        const res = await api('backupAll');
+        if (!res.success) {
+          showToast(res.error || 'Backup failed', 'error');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'PrintApp_Backup_' + new Date().toISOString().slice(0,10) + '.json';
+        a.click();
+        showToast('Backup downloaded', 'success');
+      } catch (e) {
+        showToast('Backup error', 'error');
+      }
+    }
+
+    async function restoreAllData(input) {
+      if (!input.files || !input.files[0]) return;
+      if (!confirm('This will OVERWRITE current data in all 3 categories with the backup file. Continue?')) {
+        input.value = '';
+        return;
+      }
+      try {
+        showToast('Restoring...', '');
+        const text = await input.files[0].text();
+        const data = JSON.parse(text);
+        const res = await api('restoreAll', { backup: data });
+        if (res.success) {
+          showToast('Restore completed successfully', 'success');
+          loadAll();
+        } else {
+          showToast(res.error || 'Restore failed', 'error');
+        }
+      } catch (e) {
+        showToast('Invalid backup file', 'error');
+      }
+      input.value = '';
+    }
+
+    // ---------- HELPERS ----------
+    function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso).slice(0, 10) || '—';
+        return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      } catch (e) {
+        return '—';
+      }
+    }
+
+    // Always return YYYY-MM-DD for <input type="date">
+    function toDateInputValue(val) {
+      if (!val) return '';
+      try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(val))) return String(val);
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return '';
+        // Use local date parts to avoid timezone shift
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function showToast(msg, type='') {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.className = 'toast ' + type;
+      setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+  const installBtn = document.getElementById('install-btn');
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; installBtn.hidden = false; });
+  installBtn.addEventListener('click', async () => {
+    if (!installEvent) return;
+    installEvent.prompt(); await installEvent.userChoice;
+    installEvent = null; installBtn.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone) document.getElementById('ios-hint').hidden = false;
+</script>
+</body>
+</html>
