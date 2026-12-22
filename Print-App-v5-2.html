@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Print Sampling & Maintenance</title>
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --surface-2: #334155;
+      --primary: #3b82f6; --success: #22c55e; --warning: #f59e0b; --danger: #ef4444;
+      --text: #f1f5f9; --text-muted: #94a3b8; --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    #app { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; }
+    .screen { display: none; min-height: 100vh; flex-direction: column; }
+    .screen.active { display: flex; }
+
+    .role-container { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; gap: 1.2rem; }
+    .logo { text-align: center; }
+    .logo-icon { font-size: 2.8rem; }
+    .logo h1 { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .subtitle { color: var(--text-muted); font-size: 0.85rem; }
+    .role-cards { width: 100%; display: flex; flex-direction: column; gap: 0.75rem; }
+    .role-card {
+      background: var(--surface); border: 2px solid transparent; border-radius: var(--radius);
+      padding: 1.15rem; text-align: left; color: var(--text); cursor: pointer;
+    }
+    .role-card:active { transform: scale(0.98); }
+    .role-icon { font-size: 1.6rem; }
+    .role-card h2 { font-size: 1.05rem; margin: 0.2rem 0; }
+    .role-card p { color: var(--text-muted); font-size: 0.8rem; }
+
+    .app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--surface-2);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .app-header h1 { font-size: 1rem; }
+    .header-actions { display: flex; align-items: center; gap: 0.25rem; }
+    .back-btn, .icon-btn {
+      background: none; border: none; color: var(--text); font-size: 1.25rem;
+      width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    }
+    .badge {
+      background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700;
+      min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 4px;
+    }
+
+    .tabs { display: flex; background: var(--surface); padding: 0.4rem 0.8rem 0; gap: 0.3rem; border-bottom: 1px solid var(--surface-2); overflow-x: auto; }
+    .tab {
+      flex: 1; min-width: 70px; background: none; border: none; color: var(--text-muted); padding: 0.6rem 0.25rem;
+      font-size: 0.8rem; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap;
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .list-container { flex: 1; padding: 0.8rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; }
+    .card {
+      background: var(--surface); border-radius: var(--radius); padding: 0.9rem;
+      cursor: pointer; border-left: 4px solid var(--surface-2);
+    }
+    .card.new, .card.pending { border-left-color: var(--warning); }
+    .card.in_progress { border-left-color: var(--primary); }
+    .card.completed { border-left-color: var(--success); }
+    .card.failed { border-left-color: var(--danger); }
+    .card-header { display: flex; justify-content: space-between; margin-bottom: 0.25rem; }
+    .card-id { font-weight: 700; font-size: 0.95rem; }
+    .card-status { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; padding: 0.15rem 0.35rem; border-radius: 4px; }
+    .card-status.new, .card-status.pending { background: #422006; color: #fbbf24; }
+    .card-status.in_progress { background: #1e3a5f; color: #60a5fa; }
+    .card-status.completed { background: #14532d; color: #4ade80; }
+    .card-status.failed { background: #450a0a; color: #f87171; }
+    .card-desc { color: var(--text-muted); font-size: 0.82rem; margin-bottom: 0.3rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-meta { font-size: 0.7rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+    .empty-state { text-align: center; padding: 2.2rem 1rem; color: var(--text-muted); }
+    .empty-state .icon { font-size: 2.4rem; margin-bottom: 0.5rem; opacity: 0.5; }
+
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100;
+      display: flex; align-items: flex-end; justify-content: center; max-width: 480px; margin: 0 auto;
+    }
+    .modal.hidden { display: none; }
+    .modal-content {
+      background: var(--bg); width: 100%; max-height: 94vh; border-radius: 16px 16px 0 0;
+      overflow-y: auto; animation: slideUp 0.22s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1rem 1rem 0.5rem; position: sticky; top: 0; background: var(--bg); z-index: 5;
+    }
+    .modal-header h2 { font-size: 1.05rem; }
+    .close-btn {
+      background: var(--surface); border: none; color: var(--text); width: 32px; height: 32px;
+      border-radius: 50%; font-size: 1.2rem; display: flex; align-items: center; justify-content: center;
+    }
+
+    .form-group { margin-bottom: 0.9rem; padding: 0 1rem; }
+    .form-group label {
+      display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 0.25rem; text-transform: uppercase;
+    }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%; background: var(--surface); border: 1px solid var(--surface-2);
+      border-radius: 8px; padding: 0.7rem 0.85rem; color: var(--text); font-size: 0.95rem; outline: none;
+    }
+    .form-group textarea { min-height: 70px; resize: vertical; }
+    .form-row { display: flex; gap: 0.6rem; padding: 0 1rem; margin-bottom: 0.9rem; }
+    .form-row .form-group { flex: 1; padding: 0; margin: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+      padding: 0.7rem 1.2rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      border: none; cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; }
+    .btn.success { background: var(--success); color: #fff; }
+    .btn.warning { background: var(--warning); color: #000; }
+    .btn.outline { background: transparent; color: var(--text); border: 1px solid var(--surface-2); }
+    .btn.full { width: calc(100% - 2rem); margin: 0.3rem 1rem 1rem; }
+    .btn.small { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+    .btn:disabled { opacity: 0.5; }
+
+    .detail-section { padding: 0 1rem 0.9rem; }
+    .detail-row {
+      display: flex; justify-content: space-between; padding: 0.35rem 0;
+      border-bottom: 1px solid var(--surface-2); font-size: 0.85rem;
+    }
+    .detail-row .label { color: var(--text-muted); }
+    .detail-row .value { font-weight: 500; text-align: right; max-width: 60%; }
+    .photo-preview { width: 100%; border-radius: 8px; margin-top: 0.4rem; max-height: 220px; object-fit: cover; }
+    .photo-placeholder {
+      width: 100%; height: 140px; background: var(--surface); border-radius: 8px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: var(--text-muted); gap: 0.3rem; margin-top: 0.4rem; border: 2px dashed var(--surface-2);
+    }
+    .photo-placeholder input { display: none; }
+    .result-btns { display: flex; gap: 0.5rem; margin-top: 0.3rem; }
+    .result-btns .btn { flex: 1; }
+    .result-btns .btn.active.pass, .result-btns .btn.active.ok { background: var(--success); color: #fff; }
+    .result-btns .btn.active.fail, .result-btns .btn.active.notok { background: var(--danger); color: #fff; }
+    .result-btns .btn:not(.active) { background: var(--surface); color: var(--text-muted); border: 1px solid var(--surface-2); }
+
+    .spare-item {
+      background: var(--surface); border-radius: 8px; padding: 0.7rem; margin-bottom: 0.5rem;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;
+    }
+    .spare-item .info { flex: 1; }
+    .spare-item .name { font-weight: 600; font-size: 0.9rem; }
+    .spare-item .desc { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.15rem; }
+    .spare-item .remove { background: none; border: none; color: var(--danger); font-size: 1.1rem; padding: 0.2rem; }
+
+    .toast {
+      position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+      background: var(--surface-2); color: #fff; padding: 0.7rem 1.2rem;
+      border-radius: 40px; font-size: 0.85rem; z-index: 200; max-width: 90%; text-align: center;
+    }
+    .toast.hidden { display: none; }
+    .toast.success { background: #166534; }
+    .toast.error { background: #991b1b; }
+
+    .config-box {
+      background: #1e3a5f; border-radius: 10px; padding: 0.9rem; margin: 0 0.4rem;
+      font-size: 0.8rem; line-height: 1.4; color: #93c5fd;
+    }
+    .config-box input {
+      width: 100%; margin-top: 0.4rem; padding: 0.55rem; border-radius: 6px;
+      border: 1px solid #3b82f6; background: #0f172a; color: #fff; font-size: 0.82rem;
+    }
+    .config-box button { margin-top: 0.5rem; width: 100%; }
+    .loading { text-align: center; padding: 1.8rem; color: var(--text-muted); }
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid var(--surface-2);
+      border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite;
+      margin: 0 auto 0.6rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .bottom-bar {
+      padding: 0.6rem 0.9rem; background: var(--surface); border-top: 1px solid var(--surface-2);
+      display: flex; gap: 0.5rem;
+    }
+    .bottom-bar .btn { flex: 1; padding: 0.65rem; font-size: 0.85rem; }
+    .change-url-btn {
+      background: none; border: none; color: var(--text-muted); font-size: 0.75rem;
+      margin-top: 0.8rem; text-decoration: underline; cursor: pointer;
+    }
+    .section-title {
+      font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+      padding: 0.6rem 1rem 0.3rem; letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ROLE SCREEN -->
+    <section id="role-screen" class="screen active">
+      <div class="role-container">
+        <div class="logo">
+          <div class="logo-icon">🖨️</div>
+          <h1>Print Operations</h1>
+          <p class="subtitle">All Print Operations Reports</p>
+        </div>
+
+        <div id="config-section" class="config-box">
+          <strong>Setup (one time)</strong><br>
+          Paste Google Apps Script Web App URL:
+          <input type="url" id="script-url" placeholder="https://script.google.com/macros/s/...../exec" />
+          <button class="btn primary" onclick="saveScriptUrl()">Save & Continue</button>
+        </div>
+
+        <div id="role-section" style="display:none; width:100%;">
+          <div class="role-cards">
+            <button class="role-card" onclick="selectRole('manager')">
+              <div class="role-icon">👔</div>
+              <h2>Manager</h2>
+              <p>View all reports • Export Excel • Backup</p>
+            </button>
+          </div>
+
+          <div style="margin:1.2rem 0 0.5rem; color:var(--text-muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.4px;">Select Section (Engineer)</div>
+          <div class="form-group" style="padding:0; margin-bottom:0.9rem;">
+            <select id="section-select" onchange="onSectionSelect(this.value)" style="width:100%; background:var(--surface); border:1px solid var(--surface-2); border-radius:10px; padding:0.9rem 1rem; color:var(--text); font-size:1rem;">
+              <option value="">-- Choose Section --</option>
+              <option value="sampling">🔬 Sampling Department</option>
+              <option value="maintenance">🔧 Printer Maintenance</option>
+              <option value="inhouse">👷 Inhouse Engineer Activity</option>
+              <option value="ink">🧪 Ink Testing</option>
+              <option value="dispatch">🚚 Printer Dispatch</option>
+            </select>
+          </div>
+          <button class="change-url-btn" onclick="showConfig()">Change Script URL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MANAGER ==================== -->
+    <section id="manager-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Manager</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="exportCurrent()">⬇</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-module="sampling" onclick="managerSwitch('sampling')">Sampling</button>
+        <button class="tab" data-module="maintenance" onclick="managerSwitch('maintenance')">Maintenance</button>
+        <button class="tab" data-module="inhouse" onclick="managerSwitch('inhouse')">Inhouse</button>
+        <button class="tab" data-module="ink" onclick="managerSwitch('ink')">Ink</button>
+        <button class="tab" data-module="dispatch" onclick="managerSwitch('dispatch')">Dispatch</button>
+      </div>
+      <div class="tabs" id="manager-subtabs">
+        <button class="tab active" data-tab="all" onclick="managerSubTab('all')">All</button>
+        <button class="tab" data-tab="pending" onclick="managerSubTab('pending')">Pending / Ongoing</button>
+        <button class="tab" data-tab="completed" onclick="managerSubTab('completed')">Completed</button>
+      </div>
+      <div id="manager-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+      <div class="bottom-bar" style="flex-wrap:wrap; gap:0.4rem;">
+        <button class="btn outline" onclick="exportCurrent()">⬇ Export Excel</button>
+        <button class="btn outline" onclick="backupAllData()">☁ Backup All</button>
+        <button class="btn outline" onclick="document.getElementById('restore-file').click()">♻ Restore</button>
+        <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreAllData(this)" />
+      </div>
+    </section>
+
+    <!-- ==================== SAMPLING DEPARTMENT ==================== -->
+    <section id="sampling-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Sampling Department</h1>
+        <div class="header-actions">
+          <span class="badge" id="samp-pending-count">0</span>
+          <button class="icon-btn" onclick="showCreateSampling()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="pending" onclick="sampTab('pending')">To Do</button>
+        <button class="tab" data-tab="completed" onclick="sampTab('completed')">Done</button>
+        <button class="tab" data-tab="all" onclick="sampTab('all')">All</button>
+      </div>
+      <div id="sampling-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== PRINTER MAINTENANCE ==================== -->
+    <section id="maintenance-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Printer Maintenance</h1>
+        <div class="header-actions">
+          <span class="badge" id="mnt-open-count">0</span>
+          <button class="icon-btn" onclick="showCreateMaintenance()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="new" onclick="mntTab('new')">New</button>
+        <button class="tab" data-tab="in_progress" onclick="mntTab('in_progress')">In Progress</button>
+        <button class="tab" data-tab="completed" onclick="mntTab('completed')">Completed</button>
+      </div>
+      <div id="maintenance-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== INHOUSE ENGINEER ACTIVITY ==================== -->
+    <section id="inhouse-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Inhouse Engineer</h1>
+        <div class="header-actions">
+          <span class="badge" id="inh-pending-count">0</span>
+          <button class="icon-btn" onclick="showCreateInhouse()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="pending" onclick="inhTab('pending')">Ongoing</button>
+        <button class="tab" data-tab="completed" onclick="inhTab('completed')">Completed</button>
+        <button class="tab" data-tab="all" onclick="inhTab('all')">All</button>
+      </div>
+      <div id="inhouse-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== INK TESTING ==================== -->
+    <section id="ink-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Ink Testing</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="showCreateInk()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="all" onclick="inkTab('all')">All</button>
+        <button class="tab" data-tab="pass" onclick="inkTab('pass')">Pass</button>
+        <button class="tab" data-tab="fail" onclick="inkTab('fail')">Fail</button>
+      </div>
+      <div id="ink-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ==================== PRINTER DISPATCH ==================== -->
+    <section id="dispatch-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>Printer Dispatch</h1>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="showCreateDispatch()">＋</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="all" onclick="dispatchTab('all')">All</button>
+      </div>
+      <div id="dispatch-list" class="list-container"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+    </section>
+
+    <!-- ========== CREATE SAMPLING MODAL ========== -->
+    <div id="create-samp-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Sampling Request</h2>
+          <button class="close-btn" onclick="hideModal('create-samp-modal')">×</button>
+        </div>
+        <form onsubmit="createSampling(event)">
+          <div class="form-group">
+            <label>Sample / Job ID *</label>
+            <input type="text" id="samp-id" required placeholder="e.g. PS-2025-001" />
+          </div>
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea id="samp-desc" required rows="3" placeholder="What needs to be sampled?"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="samp-priority">
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <button type="submit" class="btn primary full" id="samp-create-btn">Create Request</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE MAINTENANCE MODAL ========== -->
+    <div id="create-mnt-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Maintenance Job</h2>
+          <button class="close-btn" onclick="hideModal('create-mnt-modal')">×</button>
+        </div>
+        <form onsubmit="createMaintenance(event)">
+          <div class="form-group">
+            <label>Customer Name *</label>
+            <input type="text" id="mnt-customer" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Place *</label>
+              <input type="text" id="mnt-place" required />
+            </div>
+            <div class="form-group">
+              <label>Requested By</label>
+              <input type="text" id="mnt-requestedby" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Printer Model *</label>
+              <input type="text" id="mnt-model" required />
+            </div>
+            <div class="form-group">
+              <label>Serial No. *</label>
+              <input type="text" id="mnt-serial" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="mnt-date" />
+            </div>
+            <div class="form-group">
+              <label>Engineer Name *</label>
+              <input type="text" id="mnt-engineer" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Current Printer Condition / Problem *</label>
+            <textarea id="mnt-condition" required rows="3" placeholder="Describe the problem and current condition of the printer..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="mnt-create-btn">Create Job</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE INHOUSE ACTIVITY MODAL ========== -->
+    <div id="create-inh-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Inhouse Activity</h2>
+          <button class="close-btn" onclick="hideModal('create-inh-modal')">×</button>
+        </div>
+        <form onsubmit="createInhouse(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="inh-engineer" required placeholder="Your name" />
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" id="inh-startdate" required />
+          </div>
+          <div class="form-group">
+            <label>Type of Activity *</label>
+            <select id="inh-type" required>
+              <option value="">Select type...</option>
+              <option value="Printer repair">Printer repair</option>
+              <option value="Dispatch">Dispatch</option>
+              <option value="Assembly">Assembly</option>
+              <option value="Sampling">Sampling</option>
+              <option value="Installation">Installation</option>
+              <option value="Testing">Testing</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group" id="inh-type-other-wrap" style="display:none;">
+            <label>Specify Other Type</label>
+            <input type="text" id="inh-type-other" placeholder="Enter activity type" />
+          </div>
+          <div class="form-group">
+            <label>Work Description *</label>
+            <textarea id="inh-desc" required rows="3" placeholder="Describe the work to be done..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="inh-create-btn">Create Activity (Pending)</button>
+        </form>
+      </div>
+    </div>
+
+
+    <!-- ========== CREATE INK TESTING MODAL ========== -->
+    <div id="create-ink-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Ink Testing</h2>
+          <button class="close-btn" onclick="hideModal('create-ink-modal')">×</button>
+        </div>
+        <form onsubmit="createInk(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="ink-engineer" required />
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="ink-date" required />
+          </div>
+          <div class="form-group">
+            <label>Ink Part Number *</label>
+            <input type="text" id="ink-part" required placeholder="e.g. INK-2026-01" />
+          </div>
+          <div class="form-group">
+            <label>Color *</label>
+            <input type="text" id="ink-color" required placeholder="e.g. Cyan / Magenta / Black" />
+          </div>
+          <div class="form-group">
+            <label>Testing Results *</label>
+            <textarea id="ink-results" required rows="3" placeholder="Describe test results..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Result *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="ink-btn-pass" onclick="setInkResult('pass')">✅ Pass</button>
+              <button type="button" class="btn" id="ink-btn-fail" onclick="setInkResult('fail')">❌ Fail</button>
+            </div>
+          </div>
+          <button type="submit" class="btn primary full" id="ink-create-btn">Submit Report</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== CREATE DISPATCH MODAL ========== -->
+    <div id="create-dispatch-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>New Printer Dispatch</h2>
+          <button class="close-btn" onclick="hideModal('create-dispatch-modal')">×</button>
+        </div>
+        <form onsubmit="createDispatch(event)">
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="disp-engineer" required />
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="disp-date" required />
+          </div>
+          <div class="form-group">
+            <label>Customer Name *</label>
+            <input type="text" id="disp-customer" required />
+          </div>
+          <div class="form-group">
+            <label>Attachment (Image or PDF)</label>
+            <div class="photo-placeholder" id="disp-file-box" onclick="document.getElementById('disp-file-input').click()">
+              <span style="font-size:1.6rem">📎</span>
+              <span id="disp-file-label">Tap to upload Image / PDF</span>
+              <input type="file" id="disp-file-input" accept="image/*,application/pdf" style="display:none" onchange="previewDispatchFile(this)">
+            </div>
+            <img id="disp-preview" class="photo-preview" style="display:none">
+          </div>
+          <div class="form-group">
+            <label>Remarks</label>
+            <textarea id="disp-remarks" rows="2" placeholder="Optional notes..."></textarea>
+          </div>
+          <button type="submit" class="btn primary full" id="disp-create-btn">Submit Dispatch</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== DETAIL / WORK MODAL ========== -->
+    <div id="detail-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="detail-title">Details</h2>
+          <button class="close-btn" onclick="hideModal('detail-modal')">×</button>
+        </div>
+        <div id="detail-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script>
+    let SCRIPT_URL = localStorage.getItem('sampling_script_url') || '';
+    let currentRole = null;
+    let managerModule = 'sampling';   // sampling | maintenance | inhouse
+    let managerSub = 'all';
+    let sampCurrentTab = 'pending';
+    let mntCurrentTab = 'new';
+    let inhCurrentTab = 'pending';
+    let samplingData = [];
+    let maintenanceData = [];
+    let inhouseData = [];
+    let inkData = [];
+    let dispatchData = [];
+    let inkCurrentTab = 'all';
+    let dispatchCurrentTab = 'all';
+    let window_inkResult = null;
+    let window_dispFileData = null;
+    let window_dispFileName = null;
+    let window_dispFileMime = null;
+    let refreshTimer = null;
+    let currentSpares = [];          // temporary while editing a job
+    let editingMntId = null;
+
+    // ---------- INIT ----------
+    window.onload = function() {
+      if (SCRIPT_URL) {
+        document.getElementById('config-section').style.display = 'none';
+        document.getElementById('role-section').style.display = 'block';
+        document.getElementById('script-url').value = SCRIPT_URL;
+      }
+      // default date
+      const today = new Date().toISOString().slice(0,10);
+      const dateInput = document.getElementById('mnt-date');
+      if (dateInput) dateInput.value = today;
+      const inhStart = document.getElementById('inh-startdate');
+      if (inhStart) inhStart.value = today;
+      const inkDate = document.getElementById('ink-date');
+      if (inkDate) inkDate.value = today;
+      const dispDate = document.getElementById('disp-date');
+      if (dispDate) dispDate.value = today;
+
+      // Activity type Other handler
+      const typeSelect = document.getElementById('inh-type');
+      if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+          const otherWrap = document.getElementById('inh-type-other-wrap');
+          otherWrap.style.display = this.value === 'Other' ? 'block' : 'none';
+        });
+      }
+    };
+
+    function saveScriptUrl() {
+      const url = document.getElementById('script-url').value.trim();
+      if (!url || !url.includes('script.google.com')) {
+        showToast('Please paste a valid Script URL', 'error'); return;
+      }
+      SCRIPT_URL = url;
+      localStorage.setItem('sampling_script_url', url);
+      document.getElementById('config-section').style.display = 'none';
+      document.getElementById('role-section').style.display = 'block';
+      showToast('Saved', 'success');
+    }
+    function showConfig() {
+      document.getElementById('role-section').style.display = 'none';
+      document.getElementById('config-section').style.display = 'block';
+    }
+
+    // ---------- API ----------
+    async function api(action, data = {}) {
+      if (!SCRIPT_URL) throw new Error('Script URL not set');
+
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action, ...data }),
+        headers: { 'Content-Type': 'text/plain' },
+        redirect: 'follow'
+      });
+
+      const text = await res.text();
+
+      if (!res.ok) {
+        throw new Error('Server error ' + res.status + ': ' + text.slice(0, 120));
+      }
+
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        // Script returned HTML or plain text instead of JSON
+        throw new Error('Invalid response from script. Make sure you deployed as Web App (Anyone) and used the /exec URL.');
+      }
+    }
+
+    // ---------- ROLE ----------
+    function onSectionSelect(val) {
+      if (!val) return;
+      selectRole(val);
+      // reset dropdown
+      setTimeout(() => { const s = document.getElementById('section-select'); if (s) s.value = ''; }, 300);
+    }
+
+    function selectRole(role) {
+      if (!SCRIPT_URL) { showToast('Save Script URL first', 'error'); return; }
+      currentRole = role;
+      document.getElementById('role-screen').classList.remove('active');
+      if (role === 'manager') {
+        document.getElementById('manager-screen').classList.add('active');
+        managerModule = 'sampling'; managerSub = 'all';
+        document.querySelectorAll('#manager-screen .tabs:first-of-type .tab').forEach(t => t.classList.toggle('active', t.dataset.module === 'sampling'));
+      } else if (role === 'sampling') {
+        document.getElementById('sampling-screen').classList.add('active');
+        sampCurrentTab = 'pending';
+      } else if (role === 'maintenance') {
+        document.getElementById('maintenance-screen').classList.add('active');
+        mntCurrentTab = 'new';
+      } else if (role === 'inhouse') {
+        document.getElementById('inhouse-screen').classList.add('active');
+        inhCurrentTab = 'pending';
+      } else if (role === 'ink') {
+        document.getElementById('ink-screen').classList.add('active');
+        inkCurrentTab = 'all';
+      } else if (role === 'dispatch') {
+        document.getElementById('dispatch-screen').classList.add('active');
+        dispatchCurrentTab = 'all';
+      }
+      loadAll();
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(loadAll, 25000);
+    }
+    function goToRoleSelect() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      currentRole = null;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('role-screen').classList.add('active');
+      hideModal('detail-modal');
+      hideModal('create-samp-modal');
+      hideModal('create-mnt-modal');
+      hideModal('create-inh-modal');
+      hideModal('create-ink-modal');
+      hideModal('create-dispatch-modal');
+    }
+
+    // ---------- LOAD ----------
+    async function loadAll() {
+      try {
+        const [sampRes, mntRes, inhRes, inkRes, dispRes] = await Promise.all([
+          api('list'),
+          api('listMaintenance'),
+          api('listInhouse'),
+          api('listInk'),
+          api('listDispatch')
+        ]);
+        if (sampRes.success) samplingData = sampRes.data || [];
+        if (mntRes.success) maintenanceData = mntRes.data || [];
+        if (inhRes.success) {
+          inhouseData = (inhRes.data || []).map(r => {
+            const status = (r.status || '').toLowerCase().trim();
+            return {
+              ...r,
+              status: (status === 'completed' || status === 'complete') ? 'completed' : 'pending',
+              startDate: r.startDate || r.activityDate || r.createdAt || '',
+              completionDate: r.completionDate || '',
+              workDoneReport: r.workDoneReport || r.workDone || ''
+            };
+          });
+        }
+        if (inkRes.success) inkData = inkRes.data || [];
+        if (dispRes.success) dispatchData = dispRes.data || [];
+        renderCurrent();
+      } catch (e) {
+        console.error(e);
+        showToast(e.message || 'Connection error', 'error');
+      }
+    }
+    function renderCurrent() {
+      if (currentRole === 'manager') renderManager();
+      else if (currentRole === 'sampling') renderSampling();
+      else if (currentRole === 'maintenance') renderMaintenance();
+      else if (currentRole === 'inhouse') renderInhouse();
+      else if (currentRole === 'ink') renderInk();
+      else if (currentRole === 'dispatch') renderDispatch();
+    }
+
+    // ---------- MANAGER ----------
+    function managerSwitch(mod) {
+      managerModule = mod;
+      document.querySelectorAll('#manager-screen .tabs:first-of-type .tab').forEach(t => t.classList.toggle('active', t.dataset.module === mod));
+      // For Inhouse default to Pending/Ongoing, others stay on All
+      managerSub = (mod === 'inhouse') ? 'pending' : 'all';
+      document.querySelectorAll('#manager-subtabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === managerSub));
+      renderManager();
+    }
+    function managerSubTab(tab) {
+      managerSub = tab;
+      document.querySelectorAll('#manager-subtabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderManager();
+    }
+    function renderManager() {
+      const box = document.getElementById('manager-list');
+      let list = [];
+      if (managerModule === 'sampling') {
+        list = samplingData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed' || r.status === 'failed');
+      } else if (managerModule === 'maintenance') {
+        list = maintenanceData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'new' || r.status === 'in_progress');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed');
+      } else if (managerModule === 'inhouse') {
+        list = inhouseData;
+        if (managerSub === 'pending') list = list.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed');
+      } else if (managerModule === 'ink') {
+        list = inkData;
+        if (managerSub === 'pending') list = list.filter(r => r.result === 'fail'); // treat fail as needing attention
+        else if (managerSub === 'completed') list = list.filter(r => r.result === 'pass');
+      } else if (managerModule === 'dispatch') {
+        list = dispatchData;
+      }
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No records</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(r => {
+        if (managerModule === 'sampling') return sampCard(r);
+        if (managerModule === 'maintenance') return mntCard(r);
+        if (managerModule === 'inhouse') return inhCard(r);
+        if (managerModule === 'ink') return inkCard(r);
+        return dispatchCard(r);
+      }).join('');
+    }
+
+    // ---------- SAMPLING UI ----------
+    function sampTab(tab) {
+      sampCurrentTab = tab;
+      document.querySelectorAll('#sampling-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderSampling();
+    }
+    function renderSampling() {
+      const box = document.getElementById('sampling-list');
+      let list = samplingData;
+      if (sampCurrentTab === 'pending') list = list.filter(r => r.status === 'pending');
+      else if (sampCurrentTab === 'completed') list = list.filter(r => r.status === 'completed' || r.status === 'failed');
+      const pendingCount = samplingData.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('samp-pending-count');
+      badge.textContent = pendingCount;
+      badge.style.display = pendingCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">✅</div><p>No items</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(sampCard).join('');
+    }
+    function sampCard(r) {
+      const st = r.status === 'completed' ? 'completed' : (r.status === 'failed' ? 'failed' : 'pending');
+      const label = r.status === 'completed' ? 'Pass' : (r.status === 'failed' ? 'Fail' : 'Pending');
+      return `<div class="card ${st}" onclick="openSamplingDetail('${r.id}')">
+        <div class="card-header"><span class="card-id">${esc(r.sampleId)}</span>
+          <span class="card-status ${st}">${label}</span></div>
+        <div class="card-desc">${esc(r.description)}</div>
+        <div class="card-meta"><span>${formatDate(r.createdAt)}</span></div>
+      </div>`;
+    }
+    function showCreateSampling() {
+      document.getElementById('samp-id').value = '';
+      document.getElementById('samp-desc').value = '';
+      document.getElementById('samp-priority').value = 'normal';
+      document.getElementById('create-samp-modal').classList.remove('hidden');
+    }
+    async function createSampling(e) {
+      e.preventDefault();
+      const btn = document.getElementById('samp-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        const res = await api('create', {
+          sampleId: document.getElementById('samp-id').value.trim(),
+          description: document.getElementById('samp-desc').value.trim(),
+          priority: document.getElementById('samp-priority').value,
+          createdBy: currentRole
+        });
+        if (res.success) {
+          hideModal('create-samp-modal');
+          showToast('Request created', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Request'; }
+    }
+
+    // ---------- MAINTENANCE UI ----------
+    function mntTab(tab) {
+      mntCurrentTab = tab;
+      document.querySelectorAll('#maintenance-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderMaintenance();
+    }
+    function renderMaintenance() {
+      const box = document.getElementById('maintenance-list');
+      let list = maintenanceData.filter(r => r.status === mntCurrentTab);
+      const openCount = maintenanceData.filter(r => r.status === 'new' || r.status === 'in_progress').length;
+      const badge = document.getElementById('mnt-open-count');
+      badge.textContent = openCount;
+      badge.style.display = openCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🔧</div><p>No jobs in this tab</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(mntCard).join('');
+    }
+    function mntCard(r) {
+      const st = r.status || 'new';
+      const label = st === 'new' ? 'New' : (st === 'in_progress' ? 'In Progress' : 'Completed');
+      return `<div class="card ${st}" onclick="openMaintenanceDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.customerName)} • ${esc(r.printerModel)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.serialNo)} • ${esc(r.currentCondition)}</div>
+        <div class="card-meta">
+          <span>${esc(r.engineerName)}</span>
+          <span>${formatDate(toDateInputValue(r.requestDate) || r.requestDate || r.createdAt)}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateMaintenance() {
+      document.getElementById('mnt-customer').value = '';
+      document.getElementById('mnt-place').value = '';
+      document.getElementById('mnt-requestedby').value = '';
+      document.getElementById('mnt-model').value = '';
+      document.getElementById('mnt-serial').value = '';
+      document.getElementById('mnt-engineer').value = '';
+      document.getElementById('mnt-condition').value = '';
+      document.getElementById('mnt-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('create-mnt-modal').classList.remove('hidden');
+    }
+    async function createMaintenance(e) {
+      e.preventDefault();
+      const btn = document.getElementById('mnt-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        const res = await api('createMaintenance', {
+          customerName: document.getElementById('mnt-customer').value.trim(),
+          place: document.getElementById('mnt-place').value.trim(),
+          requestedBy: document.getElementById('mnt-requestedby').value.trim(),
+          printerModel: document.getElementById('mnt-model').value.trim(),
+          serialNo: document.getElementById('mnt-serial').value.trim(),
+          requestDate: toDateInputValue(document.getElementById('mnt-date').value) || document.getElementById('mnt-date').value,
+          engineerName: document.getElementById('mnt-engineer').value.trim(),
+          currentCondition: document.getElementById('mnt-condition').value.trim()
+        });
+        if (res.success) {
+          hideModal('create-mnt-modal');
+          showToast('Job created', 'success');
+          // Force switch to New tab
+          mntCurrentTab = 'new';
+          document.querySelectorAll('#maintenance-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'new'));
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Job'; }
+    }
+
+    // ---------- INHOUSE ENGINEER ACTIVITY UI ----------
+    function inhTab(tab) {
+      inhCurrentTab = tab;
+      document.querySelectorAll('#inhouse-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderInhouse();
+    }
+    function renderInhouse() {
+      const box = document.getElementById('inhouse-list');
+      let list = inhouseData;
+      if (inhCurrentTab === 'pending') list = list.filter(r => r.status === 'pending');
+      else if (inhCurrentTab === 'completed') list = list.filter(r => r.status === 'completed');
+      const pendingCount = inhouseData.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('inh-pending-count');
+      badge.textContent = pendingCount;
+      badge.style.display = pendingCount ? 'flex' : 'none';
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">👷</div><p>No activities in this tab</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(inhCard).join('');
+    }
+    function inhCard(r) {
+      const st = (r.status === 'completed') ? 'completed' : 'pending';
+      const label = st === 'completed' ? 'Completed' : 'Ongoing';
+      const start = r.startDate || r.activityDate || r.createdAt || '';
+      return `<div class="card ${st}" onclick="openInhouseDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.engineerName)} • ${esc(r.activityType)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.description)}</div>
+        <div class="card-meta">
+          <span>Start: ${formatDate(start)}</span>
+          <span>${st === 'completed' ? 'Done: ' + formatDate(r.completionDate) : 'Pending'}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateInhouse() {
+      document.getElementById('inh-engineer').value = '';
+      document.getElementById('inh-startdate').value = new Date().toISOString().slice(0,10);
+      document.getElementById('inh-type').value = '';
+      document.getElementById('inh-type-other').value = '';
+      document.getElementById('inh-type-other-wrap').style.display = 'none';
+      document.getElementById('inh-desc').value = '';
+      document.getElementById('create-inh-modal').classList.remove('hidden');
+    }
+    async function createInhouse(e) {
+      e.preventDefault();
+      const btn = document.getElementById('inh-create-btn');
+      btn.disabled = true; btn.textContent = 'Creating...';
+      try {
+        let activityType = document.getElementById('inh-type').value;
+        if (activityType === 'Other') {
+          activityType = document.getElementById('inh-type-other').value.trim() || 'Other';
+        }
+        const startDateVal = document.getElementById('inh-startdate').value; // already YYYY-MM-DD from input
+        const res = await api('createInhouse', {
+          engineerName: document.getElementById('inh-engineer').value.trim(),
+          startDate: startDateVal,
+          activityType: activityType,
+          description: document.getElementById('inh-desc').value.trim(),
+          status: 'pending'
+        });
+        if (res.success) {
+          hideModal('create-inh-modal');
+          showToast('Activity created in Ongoing', 'success');
+          // Force switch to Ongoing tab and refresh
+          inhCurrentTab = 'pending';
+          document.querySelectorAll('#inhouse-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'pending'));
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Create Activity (Pending)'; }
+    }
+
+
+    // ---------- INK TESTING UI ----------
+    function inkTab(tab) {
+      inkCurrentTab = tab;
+      document.querySelectorAll('#ink-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderInk();
+    }
+    function renderInk() {
+      const box = document.getElementById('ink-list');
+      let list = inkData;
+      if (inkCurrentTab === 'pass') list = list.filter(r => r.result === 'pass');
+      else if (inkCurrentTab === 'fail') list = list.filter(r => r.result === 'fail');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🧪</div><p>No ink tests</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(inkCard).join('');
+    }
+    function inkCard(r) {
+      const st = r.result === 'pass' ? 'completed' : 'failed';
+      const label = r.result === 'pass' ? 'Pass' : 'Fail';
+      return `<div class="card ${st}" onclick="openInkDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.inkPartNumber)} • ${esc(r.color)}</span>
+          <span class="card-status ${st}">${label}</span>
+        </div>
+        <div class="card-desc">${esc(r.testingResults)}</div>
+        <div class="card-meta">
+          <span>${esc(r.engineerName)}</span>
+          <span>${formatDate(r.testDate || r.createdAt)}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateInk() {
+      document.getElementById('ink-engineer').value = '';
+      document.getElementById('ink-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('ink-part').value = '';
+      document.getElementById('ink-color').value = '';
+      document.getElementById('ink-results').value = '';
+      window._inkResult = null;
+      const p = document.getElementById('ink-btn-pass');
+      const f = document.getElementById('ink-btn-fail');
+      if (p) { p.classList.remove('active','pass'); }
+      if (f) { f.classList.remove('active','fail'); }
+      document.getElementById('create-ink-modal').classList.remove('hidden');
+    }
+    function setInkResult(val) {
+      window._inkResult = val;
+      const p = document.getElementById('ink-btn-pass');
+      const f = document.getElementById('ink-btn-fail');
+      if (p) { p.classList.toggle('active', val==='pass'); p.classList.toggle('pass', val==='pass'); }
+      if (f) { f.classList.toggle('active', val==='fail'); f.classList.toggle('fail', val==='fail'); }
+    }
+    async function createInk(e) {
+      e.preventDefault();
+      if (!window._inkResult) { showToast('Select Pass or Fail', 'error'); return; }
+      const btn = document.getElementById('ink-create-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        const res = await api('createInk', {
+          engineerName: document.getElementById('ink-engineer').value.trim(),
+          testDate: document.getElementById('ink-date').value,
+          inkPartNumber: document.getElementById('ink-part').value.trim(),
+          color: document.getElementById('ink-color').value.trim(),
+          testingResults: document.getElementById('ink-results').value.trim(),
+          result: window._inkResult
+        });
+        if (res.success) {
+          hideModal('create-ink-modal');
+          showToast('Ink test submitted', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast(err.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Report'; }
+    }
+    function openInkDetail(id) {
+      const r = inkData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = (r.inkPartNumber || '') + ' • ' + (r.color || '');
+      const canEdit = currentRole === 'ink' || currentRole === 'manager';
+      if (canEdit) {
+        document.getElementById('detail-body').innerHTML = `
+          <div class="form-group"><label>Engineer Name *</label><input type="text" id="edit-ink-engineer" value="${esc(r.engineerName)}" /></div>
+          <div class="form-group"><label>Date *</label><input type="date" id="edit-ink-date" value="${toDateInputValue(r.testDate)}" /></div>
+          <div class="form-group"><label>Ink Part Number *</label><input type="text" id="edit-ink-part" value="${esc(r.inkPartNumber)}" /></div>
+          <div class="form-group"><label>Color *</label><input type="text" id="edit-ink-color" value="${esc(r.color)}" /></div>
+          <div class="form-group"><label>Testing Results *</label><textarea id="edit-ink-results" rows="3">${esc(r.testingResults)}</textarea></div>
+          <div class="form-group"><label>Result *</label>
+            <select id="edit-ink-result">
+              <option value="pass" ${r.result==='pass'?'selected':''}>Pass</option>
+              <option value="fail" ${r.result==='fail'?'selected':''}>Fail</option>
+            </select>
+          </div>
+          <button class="btn success full" id="save-ink-btn" onclick="saveInkEdit('${r.id}')">💾 Save Changes</button>`;
+      } else {
+        document.getElementById('detail-body').innerHTML = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.testDate || r.createdAt)}</span></div>
+          <div class="detail-row"><span class="label">Part Number</span><span class="value">${esc(r.inkPartNumber)}</span></div>
+          <div class="detail-row"><span class="label">Color</span><span class="value">${esc(r.color)}</span></div>
+          <div class="detail-row"><span class="label">Result</span><span class="value">${r.result === 'pass' ? 'Pass' : 'Fail'}</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Testing Results</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.testingResults)}</span>
+          </div>
+        </div>`;
+      }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    async function saveInkEdit(id) {
+      const btn = document.getElementById('save-ink-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateInk', {
+          id,
+          engineerName: document.getElementById('edit-ink-engineer').value.trim(),
+          testDate: document.getElementById('edit-ink-date').value,
+          inkPartNumber: document.getElementById('edit-ink-part').value.trim(),
+          color: document.getElementById('edit-ink-color').value.trim(),
+          testingResults: document.getElementById('edit-ink-results').value.trim(),
+          result: document.getElementById('edit-ink-result').value
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- PRINTER DISPATCH UI ----------
+    function dispatchTab(tab) {
+      dispatchCurrentTab = tab;
+      document.querySelectorAll('#dispatch-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderDispatch();
+    }
+    function renderDispatch() {
+      const box = document.getElementById('dispatch-list');
+      const list = dispatchData;
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state"><div class="icon">🚚</div><p>No dispatch records</p></div>`;
+        return;
+      }
+      box.innerHTML = list.map(dispatchCard).join('');
+    }
+    function dispatchCard(r) {
+      return `<div class="card completed" onclick="openDispatchDetail('${r.id}')">
+        <div class="card-header">
+          <span class="card-id">${esc(r.customerName)}</span>
+          <span class="card-status completed">Dispatched</span>
+        </div>
+        <div class="card-desc">${esc(r.engineerName)} • ${esc(r.remarks || 'No remarks')}</div>
+        <div class="card-meta">
+          <span>${formatDate(r.dispatchDate || r.createdAt)}</span>
+          <span>${r.fileUrl ? '📎 File' : ''}</span>
+        </div>
+      </div>`;
+    }
+    function showCreateDispatch() {
+      document.getElementById('disp-engineer').value = '';
+      document.getElementById('disp-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('disp-customer').value = '';
+      document.getElementById('disp-remarks').value = '';
+      window._dispFileData = null;
+      window._dispFileName = null;
+      window._dispFileMime = null;
+      document.getElementById('disp-file-label').textContent = 'Tap to upload Image / PDF';
+      document.getElementById('disp-preview').style.display = 'none';
+      document.getElementById('disp-file-box').style.display = 'flex';
+      document.getElementById('create-dispatch-modal').classList.remove('hidden');
+    }
+    function previewDispatchFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('File too large (max 8MB)', 'error');
+        return;
+      }
+      window._dispFileName = file.name;
+      window._dispFileMime = file.type || 'application/octet-stream';
+      const reader = new FileReader();
+      reader.onload = e => {
+        window._dispFileData = e.target.result;
+        document.getElementById('disp-file-label').textContent = file.name;
+        if (file.type.startsWith('image/')) {
+          // compress image a bit
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > 1200) { h = h * 1200 / w; w = 1200; }
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            window._dispFileData = c.toDataURL('image/jpeg', 0.75);
+            window._dispFileMime = 'image/jpeg';
+            document.getElementById('disp-preview').src = window._dispFileData;
+            document.getElementById('disp-preview').style.display = 'block';
+            document.getElementById('disp-file-box').style.display = 'none';
+          };
+          img.src = e.target.result;
+        } else {
+          document.getElementById('disp-preview').style.display = 'none';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    async function createDispatch(e) {
+      e.preventDefault();
+      const btn = document.getElementById('disp-create-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        let fileUrl = '';
+        let fileId = '';
+        let isImage = false;
+        if (window._dispFileData) {
+          const up = await api('uploadFile', {
+            fileBase64: window._dispFileData,
+            fileName: window._dispFileName || 'dispatch-file',
+            mimeType: window._dispFileMime || 'application/octet-stream'
+          });
+          if (!up.success) throw new Error(up.error || 'Upload failed');
+          fileUrl = up.fileUrl || up.imageUrl || up.viewUrl || '';
+          fileId = up.fileId || '';
+          isImage = !!up.isImage;
+        }
+        const res = await api('createDispatch', {
+          engineerName: document.getElementById('disp-engineer').value.trim(),
+          dispatchDate: document.getElementById('disp-date').value,
+          customerName: document.getElementById('disp-customer').value.trim(),
+          remarks: document.getElementById('disp-remarks').value.trim(),
+          fileUrl: fileUrl,
+          fileId: fileId,
+          isImage: isImage
+        });
+        if (res.success) {
+          hideModal('create-dispatch-modal');
+          showToast('Dispatch submitted', 'success');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(err) { showToast(err.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Dispatch'; }
+    }
+    function openDispatchDetail(id) {
+      const r = dispatchData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.customerName || 'Dispatch';
+      const canEdit = currentRole === 'dispatch' || currentRole === 'manager';
+
+      let fileHtml = '';
+      if (r.fileUrl || r.fileId) {
+        const fileId = r.fileId || '';
+        let imgUrl = r.fileUrl || '';
+        if (fileId) imgUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
+        const isLikelyImage = r.isImage === true || r.isImage === 'true' ||
+          /\.(jpg|jpeg|png|gif|webp|bmp)/i.test(String(r.fileUrl||'')) ||
+          String(r.fileUrl||'').includes('googleusercontent') ||
+          String(r.fileUrl||'').includes('uc?export=view');
+        if (isLikelyImage && imgUrl) {
+          fileHtml = `<div style="margin-top:0.6rem"><img src="${imgUrl}" class="photo-preview" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><a href="${r.fileUrl || imgUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem;display:none;">📎 Open Attachment</a></div>`;
+        } else {
+          const openUrl = r.fileUrl || (fileId ? ('https://drive.google.com/file/d/' + fileId + '/view') : '#');
+          fileHtml = `<a href="${openUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem">📎 Open Attachment</a>`;
+        }
+      }
+
+      if (canEdit) {
+        document.getElementById('detail-body').innerHTML = `
+          <div class="form-group"><label>Engineer Name *</label><input type="text" id="edit-disp-engineer" value="${esc(r.engineerName)}" /></div>
+          <div class="form-group"><label>Date *</label><input type="date" id="edit-disp-date" value="${toDateInputValue(r.dispatchDate)}" /></div>
+          <div class="form-group"><label>Customer Name *</label><input type="text" id="edit-disp-customer" value="${esc(r.customerName)}" /></div>
+          <div class="form-group"><label>Remarks</label><textarea id="edit-disp-remarks" rows="2">${esc(r.remarks||'')}</textarea></div>
+          ${fileHtml}
+          <button class="btn success full" style="margin-top:0.8rem" id="save-disp-btn" onclick="saveDispatchEdit('${r.id}')">💾 Save Changes</button>`;
+      } else {
+        document.getElementById('detail-body').innerHTML = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.dispatchDate || r.createdAt)}</span></div>
+          <div class="detail-row"><span class="label">Customer</span><span class="value">${esc(r.customerName)}</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Remarks</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.remarks || '—')}</span>
+          </div>
+          ${fileHtml}
+        </div>`;
+      }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    async function saveDispatchEdit(id) {
+      const btn = document.getElementById('save-disp-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateDispatch', {
+          id,
+          engineerName: document.getElementById('edit-disp-engineer').value.trim(),
+          dispatchDate: document.getElementById('edit-disp-date').value,
+          customerName: document.getElementById('edit-disp-customer').value.trim(),
+          remarks: document.getElementById('edit-disp-remarks').value.trim()
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- DETAIL VIEWS ----------
+    function openSamplingDetail(id) {
+      const r = samplingData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.sampleId;
+      const body = document.getElementById('detail-body');
+      let html = `<div class="detail-section">
+        <div class="detail-row"><span class="label">Status</span><span class="value">${r.status}</span></div>
+        <div class="detail-row"><span class="label">Created</span><span class="value">${formatDate(r.createdAt)}</span></div>
+        <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+          <span class="label">Description</span><span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+        </div>
+      </div>`;
+
+      if (r.status === 'pending' && (currentRole === 'sampling' || currentRole === 'manager')) {
+        html += `<div class="detail-section">
+          <div class="form-group" style="padding:0">
+            <label>Sample Photo / Attachment *</label>
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
+              <button type="button" class="btn outline" style="flex:1" onclick="document.getElementById('photo-camera-input').click()">📷 Camera</button>
+              <button type="button" class="btn outline" style="flex:1" onclick="document.getElementById('photo-file-input').click()">📎 Attach File</button>
+            </div>
+            <input type="file" id="photo-camera-input" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
+            <input type="file" id="photo-file-input" accept="image/*,application/pdf" style="display:none" onchange="previewPhoto(this)">
+            <div class="photo-placeholder" id="photo-box">
+              <span style="font-size:1.6rem">📷</span><span id="photo-box-label">Camera or JPG / PDF</span>
+            </div>
+            <img id="photo-preview" class="photo-preview" style="display:none">
+            <div id="photo-file-name" style="display:none; margin-top:0.4rem; color:var(--text-muted); font-size:0.85rem;"></div>
+          </div>
+          <div class="form-group" style="padding:0;margin-top:0.8rem">
+            <label>Measurements / Results</label>
+            <textarea id="measurements" rows="2"></textarea>
+          </div>
+          <div class="form-group" style="padding:0">
+            <label>Result *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="btn-pass" onclick="setResult('pass')">✅ Pass</button>
+              <button type="button" class="btn" id="btn-fail" onclick="setResult('fail')">❌ Fail</button>
+            </div>
+          </div>
+          <div class="form-group" style="padding:0">
+            <label>Comments</label>
+            <textarea id="comments" rows="2"></textarea>
+          </div>
+          <button class="btn success full" id="submit-btn" onclick="submitSampling('${r.id}')">Submit Report</button>
+        </div>`;
+      } else {
+        let attachHtml = '';
+        if (r.photoUrl) {
+          const isPdf = /\.pdf($|\?)/i.test(r.photoUrl) || String(r.photoUrl).includes('/view');
+          const isImg = /googleusercontent|uc\?export=view|\.(jpg|jpeg|png|gif|webp)/i.test(r.photoUrl);
+          if (isImg && !isPdf) {
+            attachHtml = `<img src="${r.photoUrl}" class="photo-preview" onerror="this.outerHTML='<a href=\'${r.photoUrl}\' target=_blank class=\'btn outline full\'>📎 Open Attachment</a>'">`;
+          } else {
+            attachHtml = `<a href="${r.photoUrl}" target="_blank" class="btn outline full" style="margin-top:0.4rem">📎 Open Attachment</a>`;
+          }
+        }
+        if (currentRole === 'sampling' || currentRole === 'manager') {
+          html += `<div class="form-group" style="padding:0 1rem"><label>Sample / Job ID</label><input type="text" id="edit-samp-id" value="${esc(r.sampleId||'')}" /></div>
+            <div class="form-group" style="padding:0 1rem"><label>Description</label><textarea id="edit-samp-desc" rows="2">${esc(r.description||'')}</textarea></div>
+            <div class="form-group" style="padding:0 1rem"><label>Measurements</label><textarea id="edit-samp-meas" rows="2">${esc(r.measurements||'')}</textarea></div>
+            <div class="form-group" style="padding:0 1rem"><label>Result</label>
+              <select id="edit-samp-result"><option value="pass" ${r.result==='pass'?'selected':''}>Pass</option><option value="fail" ${r.result==='fail'?'selected':''}>Fail</option></select>
+            </div>
+            <div class="form-group" style="padding:0 1rem"><label>Comments</label><textarea id="edit-samp-comments" rows="2">${esc(r.comments||'')}</textarea></div>
+            <div class="detail-section">${attachHtml}</div>
+            <button class="btn success full" id="save-samp-btn" onclick="saveSamplingEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          html += `<div class="detail-section">
+            ${attachHtml}
+            <div class="detail-row"><span class="label">Measurements</span><span class="value">${esc(r.measurements||'—')}</span></div>
+            <div class="detail-row"><span class="label">Result</span><span class="value">${r.result||'—'}</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Comments</span><span class="value" style="text-align:left">${esc(r.comments||'—')}</span>
+            </div>
+          </div>`;
+        }
+      }
+      body.innerHTML = html;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      window._selectedResult = null;
+      window._photoData = null;
+    }
+
+    function openMaintenanceDetail(id) {
+      const r = maintenanceData.find(x => x.id === id);
+      if (!r) return;
+      editingMntId = id;
+      currentSpares = Array.isArray(r.spares) ? [...r.spares] : [];
+      document.getElementById('detail-title').textContent = r.customerName + ' • ' + r.printerModel;
+      const body = document.getElementById('detail-body');
+
+      let html = `<div class="detail-section">
+        <div class="detail-row"><span class="label">Customer</span><span class="value">${esc(r.customerName)}</span></div>
+        <div class="detail-row"><span class="label">Place</span><span class="value">${esc(r.place)}</span></div>
+        <div class="detail-row"><span class="label">Model / Sr.No</span><span class="value">${esc(r.printerModel)} / ${esc(r.serialNo)}</span></div>
+        <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+        <div class="detail-row"><span class="label">Date</span><span class="value">${formatDate(r.requestDate)}</span></div>
+        <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+          <span class="label">Current Condition / Problem</span>
+          <span class="value" style="text-align:left;max-width:100%">${esc(r.currentCondition)}</span>
+        </div>
+      </div>`;
+
+      // Status actions
+      if (r.status === 'new' && currentRole === 'maintenance') {
+        html += `<div class="detail-section">
+          <button class="btn warning full" onclick="startJob('${r.id}')">▶ Create Job → Move to Work in Progress</button>
+        </div>`;
+      }
+
+      if (r.status === 'in_progress' && currentRole === 'maintenance') {
+        // Spares section
+        html += `<div class="section-title">Spares Used</div>
+          <div class="detail-section" id="spares-list">${renderSparesList()}</div>
+          <div class="form-group">
+            <label>Add Spare</label>
+            <input type="text" id="spare-name" placeholder="Spare name" />
+          </div>
+          <div class="form-group">
+            <input type="text" id="spare-desc" placeholder="Description (optional)" />
+          </div>
+          <button class="btn outline full" style="margin-top:0" onclick="addSpare()">＋ Add Spare</button>
+
+          <div class="section-title" style="margin-top:1rem">Work Done Report</div>
+          <div class="form-group">
+            <textarea id="work-done" rows="3" placeholder="Short summary of work done...">${esc(r.workDoneReport||'')}</textarea>
+          </div>
+
+          <div class="section-title">Remarks / Tags</div>
+          <div class="form-group">
+            <textarea id="remarks" rows="2" placeholder="Special comments...">${esc(r.remarks||'')}</textarea>
+          </div>
+
+          <div class="section-title">Closure</div>
+          <div class="form-group">
+            <label>Closing Date</label>
+            <input type="date" id="closure-date" value="${new Date().toISOString().slice(0,10)}" />
+          </div>
+          <div class="form-group">
+            <label>Printer Status *</label>
+            <div class="result-btns">
+              <button type="button" class="btn" id="btn-ok" onclick="setPrinterStatus('Ok')">✅ Ok</button>
+              <button type="button" class="btn" id="btn-notok" onclick="setPrinterStatus('Not Ok')">❌ Not Ok</button>
+            </div>
+          </div>
+          <button class="btn success full" id="close-btn" onclick="closeJob('${r.id}')">Close Job → Move to Completed</button>
+        `;
+      }
+
+      if (r.status === 'completed') {
+        if (currentRole === 'maintenance' || currentRole === 'manager') {
+          html += `
+            <div class="form-group"><label>Customer</label><input type="text" id="edit-mnt-customer" value="${esc(r.customerName||'')}" /></div>
+            <div class="form-group"><label>Place</label><input type="text" id="edit-mnt-place" value="${esc(r.place||'')}" /></div>
+            <div class="form-group"><label>Request Date</label><input type="date" id="edit-mnt-date" value="${toDateInputValue(r.requestDate)}" /></div>
+            <div class="form-group"><label>Engineer</label><input type="text" id="edit-mnt-engineer" value="${esc(r.engineerName||'')}" /></div>
+            <div class="form-group"><label>Model</label><input type="text" id="edit-mnt-model" value="${esc(r.printerModel||'')}" /></div>
+            <div class="form-group"><label>Serial No</label><input type="text" id="edit-mnt-serial" value="${esc(r.serialNo||'')}" /></div>
+            <div class="form-group"><label>Condition / Problem</label><textarea id="edit-mnt-condition" rows="2">${esc(r.currentCondition||'')}</textarea></div>
+            <div class="form-group"><label>Work Done</label><textarea id="edit-mnt-work" rows="2">${esc(r.workDoneReport||'')}</textarea></div>
+            <div class="form-group"><label>Remarks</label><textarea id="edit-mnt-remarks" rows="2">${esc(r.remarks||'')}</textarea></div>
+            <div class="form-group"><label>Closure Date</label><input type="date" id="edit-mnt-closure" value="${toDateInputValue(r.closureDate)}" /></div>
+            <div class="form-group"><label>Printer Status</label>
+              <select id="edit-mnt-pstatus"><option value="Ok" ${r.printerStatus==='Ok'?'selected':''}>Ok</option><option value="Not Ok" ${r.printerStatus==='Not Ok'?'selected':''}>Not Ok</option></select>
+            </div>
+            <div class="section-title">Spares Used</div>
+            ${(Array.isArray(r.spares) && r.spares.length) ? r.spares.map(s => `
+              <div class="spare-item"><div class="info"><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description||'')}</div></div></div>`).join('') : '<p style="color:var(--text-muted);font-size:0.85rem;padding:0 1rem 0.5rem">No spares recorded</p>'}
+            <button class="btn success full" id="save-mnt-btn" onclick="saveMaintenanceEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          html += `<div class="detail-section">
+            <div class="detail-row"><span class="label">Status</span><span class="value">Completed</span></div>
+            <div class="detail-row"><span class="label">Printer Status</span><span class="value">${esc(r.printerStatus||'—')}</span></div>
+            <div class="detail-row"><span class="label">Closed On</span><span class="value">${formatDate(r.closureDate)}</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Work Done</span><span class="value" style="text-align:left">${esc(r.workDoneReport||'—')}</span>
+            </div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start">
+              <span class="label">Remarks</span><span class="value" style="text-align:left">${esc(r.remarks||'—')}</span>
+            </div>
+          </div>`;
+        }
+      }
+
+      body.innerHTML = html;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      window._printerStatus = r.printerStatus || null;
+    }
+
+    function openInhouseDetail(id) {
+      const r = inhouseData.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('detail-title').textContent = r.engineerName + ' • ' + r.activityType;
+      const body = document.getElementById('detail-body');
+      const startVal = toDateInputValue(r.startDate || r.activityDate || r.createdAt);
+      const completionVal = toDateInputValue(r.completionDate);
+      const isCompleted = r.status === 'completed';
+
+      // ========== COMPLETED → editable for inhouse/manager ==========
+      if (isCompleted) {
+        if (currentRole === 'inhouse' || currentRole === 'manager') {
+          body.innerHTML = `
+            <div class="form-group"><label>Engineer Name</label><input type="text" id="edit-inh-engineer" value="${esc(r.engineerName)}" /></div>
+            <div class="form-group"><label>Start Date</label><input type="date" id="edit-inh-startdate" value="${startVal}" /></div>
+            <div class="form-group"><label>Completion Date</label><input type="date" id="edit-inh-completiondate" value="${completionVal}" /></div>
+            <div class="form-group"><label>Activity Type</label><input type="text" id="edit-inh-type-text" value="${esc(r.activityType)}" /></div>
+            <div class="form-group"><label>Work Description</label><textarea id="edit-inh-desc" rows="3">${esc(r.description)}</textarea></div>
+            <div class="form-group"><label>Work Done Report</label><textarea id="edit-inh-workdone" rows="3">${esc(r.workDoneReport||'')}</textarea></div>
+            <button class="btn success full" id="save-inh-btn" onclick="saveInhouseCompletedEdit('${r.id}')">💾 Save Changes</button>`;
+        } else {
+          body.innerHTML = `<div class="detail-section">
+            <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+            <div class="detail-row"><span class="label">Start Date</span><span class="value">${formatDate(r.startDate || r.activityDate || r.createdAt)}</span></div>
+            <div class="detail-row"><span class="label">Completion Date</span><span class="value">${formatDate(r.completionDate)}</span></div>
+            <div class="detail-row"><span class="label">Activity Type</span><span class="value">${esc(r.activityType)}</span></div>
+            <div class="detail-row"><span class="label">Status</span><span class="value">Completed</span></div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+              <span class="label">Work Description</span>
+              <span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+            </div>
+            <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem;margin-top:0.6rem">
+              <span class="label">Work Done Report</span>
+              <span class="value" style="text-align:left;max-width:100%">${esc(r.workDoneReport || '—')}</span>
+            </div>
+          </div>`;
+        }
+        document.getElementById('detail-modal').classList.remove('hidden');
+        return;
+      }
+
+      // ========== PENDING / ONGOING → editable ==========
+      if (currentRole === 'inhouse' || currentRole === 'manager') {
+        const today = toDateInputValue(new Date());
+        let html = `
+          <div class="form-group">
+            <label>Engineer Name *</label>
+            <input type="text" id="edit-inh-engineer" value="${esc(r.engineerName)}" />
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" id="edit-inh-startdate" value="${startVal}" />
+          </div>
+          <div class="form-group">
+            <label>Type of Activity *</label>
+            <select id="edit-inh-type">
+              <option value="Printer repair" ${r.activityType==='Printer repair'?'selected':''}>Printer repair</option>
+              <option value="Dispatch" ${r.activityType==='Dispatch'?'selected':''}>Dispatch</option>
+              <option value="Assembly" ${r.activityType==='Assembly'?'selected':''}>Assembly</option>
+              <option value="Sampling" ${r.activityType==='Sampling'?'selected':''}>Sampling</option>
+              <option value="Installation" ${r.activityType==='Installation'?'selected':''}>Installation</option>
+              <option value="Testing" ${r.activityType==='Testing'?'selected':''}>Testing</option>
+              <option value="Other" ${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType)?'selected':''}>Other</option>
+            </select>
+          </div>
+          <div class="form-group" id="edit-inh-type-other-wrap" style="display:${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType)?'block':'none'}">
+            <label>Specify Other Type</label>
+            <input type="text" id="edit-inh-type-other" value="${!['Printer repair','Dispatch','Assembly','Sampling','Installation','Testing'].includes(r.activityType) ? esc(r.activityType) : ''}" />
+          </div>
+          <div class="form-group">
+            <label>Work Description *</label>
+            <textarea id="edit-inh-desc" rows="3">${esc(r.description)}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Work Done Report</label>
+            <textarea id="edit-inh-workdone" rows="3" placeholder="Describe what was done before closing...">${esc(r.workDoneReport || '')}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Completion Date (auto-filled when you complete)</label>
+            <input type="date" id="edit-inh-completiondate" value="${completionVal || today}" />
+          </div>
+          <div class="detail-section" style="padding-top:0.4rem">
+            <button class="btn outline full" style="margin-bottom:0.5rem" id="save-inh-btn" onclick="saveInhouseChanges('${r.id}')">💾 Save Changes</button>
+            <button class="btn success full" id="mark-complete-btn" onclick="markInhouseComplete('${r.id}')">✅ Save & Mark as Completed</button>
+          </div>
+        `;
+        body.innerHTML = html;
+
+        const typeSelect = document.getElementById('edit-inh-type');
+        if (typeSelect) {
+          typeSelect.addEventListener('change', function() {
+            document.getElementById('edit-inh-type-other-wrap').style.display = this.value === 'Other' ? 'block' : 'none';
+          });
+        }
+      } else {
+        // Read-only view
+        let html = `<div class="detail-section">
+          <div class="detail-row"><span class="label">Engineer</span><span class="value">${esc(r.engineerName)}</span></div>
+          <div class="detail-row"><span class="label">Start Date</span><span class="value">${esc(startVal || formatDate(r.createdAt))}</span></div>
+          <div class="detail-row"><span class="label">Activity Type</span><span class="value">${esc(r.activityType)}</span></div>
+          <div class="detail-row"><span class="label">Status</span><span class="value">Ongoing</span></div>
+          <div class="detail-row" style="border:none;flex-direction:column;align-items:flex-start;gap:0.2rem">
+            <span class="label">Work Description</span>
+            <span class="value" style="text-align:left;max-width:100%">${esc(r.description)}</span>
+          </div>
+        </div>`;
+        body.innerHTML = html;
+      }
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    async function saveInhouseCompletedEdit(id) {
+      const btn = document.getElementById('save-inh-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateInhouse', {
+          id,
+          engineerName: document.getElementById('edit-inh-engineer').value.trim(),
+          startDate: document.getElementById('edit-inh-startdate').value,
+          completionDate: document.getElementById('edit-inh-completiondate').value,
+          activityType: document.getElementById('edit-inh-type-text').value.trim(),
+          description: document.getElementById('edit-inh-desc').value.trim(),
+          workDoneReport: document.getElementById('edit-inh-workdone').value.trim(),
+          status: 'completed'
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    async function saveInhouseChanges(id) {
+      const btn = document.getElementById('save-inh-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        let activityType = document.getElementById('edit-inh-type').value;
+        if (activityType === 'Other') {
+          activityType = (document.getElementById('edit-inh-type-other').value || '').trim() || 'Other';
+        }
+        const res = await api('updateInhouse', {
+          id,
+          engineerName: document.getElementById('edit-inh-engineer').value.trim(),
+          startDate: document.getElementById('edit-inh-startdate').value,
+          activityType: activityType,
+          description: document.getElementById('edit-inh-desc').value.trim(),
+          workDoneReport: document.getElementById('edit-inh-workdone').value.trim()
+        });
+        if (res.success) {
+          showToast('Changes saved – visible to Manager', 'success');
+          await loadAll();
+          openInhouseDetail(id);
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
+      }
+    }
+
+    function renderSparesList() {
+      if (!currentSpares.length) return '<p style="color:var(--text-muted);font-size:0.85rem">No spares added yet</p>';
+      return currentSpares.map((s, i) => `
+        <div class="spare-item">
+          <div class="info"><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description||'')}</div></div>
+          <button class="remove" onclick="removeSpare(${i})">×</button>
+        </div>`).join('');
+    }
+    function addSpare() {
+      const name = document.getElementById('spare-name').value.trim();
+      if (!name) { showToast('Enter spare name', 'error'); return; }
+      const desc = document.getElementById('spare-desc').value.trim();
+      currentSpares.push({ name, description: desc });
+      document.getElementById('spare-name').value = '';
+      document.getElementById('spare-desc').value = '';
+      document.getElementById('spares-list').innerHTML = renderSparesList();
+    }
+    function removeSpare(idx) {
+      currentSpares.splice(idx, 1);
+      document.getElementById('spares-list').innerHTML = renderSparesList();
+    }
+
+    async function startJob(id) {
+      const res = await api('updateMaintenance', { id, status: 'in_progress' });
+      if (res.success) {
+        showToast('Moved to Work in Progress', 'success');
+        hideModal('detail-modal');
+        loadAll();
+      } else showToast('Failed', 'error');
+    }
+
+    function setPrinterStatus(val) {
+      window._printerStatus = val;
+      document.getElementById('btn-ok').classList.toggle('active', val === 'Ok');
+      document.getElementById('btn-ok').classList.toggle('ok', val === 'Ok');
+      document.getElementById('btn-notok').classList.toggle('active', val === 'Not Ok');
+      document.getElementById('btn-notok').classList.toggle('notok', val === 'Not Ok');
+    }
+
+    async function closeJob(id) {
+      if (!window._printerStatus) { showToast('Select Ok or Not Ok', 'error'); return; }
+      const btn = document.getElementById('close-btn');
+      btn.disabled = true; btn.textContent = 'Closing...';
+      try {
+        const res = await api('updateMaintenance', {
+          id,
+          status: 'completed',
+          spares: currentSpares,
+          workDoneReport: document.getElementById('work-done').value.trim(),
+          remarks: document.getElementById('remarks').value.trim(),
+          closureDate: document.getElementById('closure-date').value,
+          printerStatus: window._printerStatus
+        });
+        if (res.success) {
+          showToast('Job closed successfully', 'success');
+          hideModal('detail-modal');
+          loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Close Job → Move to Completed'; }
+    }
+
+    async function markInhouseComplete(id) {
+      const btn = document.getElementById('mark-complete-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Completing...'; }
+      try {
+        let payload = { id, status: 'completed' };
+
+        const engEl = document.getElementById('edit-inh-engineer');
+        if (engEl) {
+          let activityType = document.getElementById('edit-inh-type').value;
+          if (activityType === 'Other') {
+            activityType = (document.getElementById('edit-inh-type-other').value || '').trim() || 'Other';
+          }
+          payload.engineerName = engEl.value.trim();
+          payload.startDate = document.getElementById('edit-inh-startdate').value; // YYYY-MM-DD
+          payload.activityType = activityType;
+          payload.description = document.getElementById('edit-inh-desc').value.trim();
+          payload.workDoneReport = document.getElementById('edit-inh-workdone').value.trim();
+          payload.completionDate = document.getElementById('edit-inh-completiondate').value || toDateInputValue(new Date());
+        } else {
+          payload.completionDate = toDateInputValue(new Date());
+        }
+
+        // Safety: never send empty completionDate when completing
+        if (!payload.completionDate) payload.completionDate = toDateInputValue(new Date());
+
+        const res = await api('updateInhouse', payload);
+        if (res.success) {
+          showToast('Marked as Completed', 'success');
+          hideModal('detail-modal');
+          await loadAll();
+        } else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast('Error', 'error'); }
+      finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ Save & Mark as Completed'; }
+      }
+    }
+
+    // ---------- SAMPLING SUBMIT ----------
+    function setResult(val) {
+      window._selectedResult = val;
+      const p = document.getElementById('btn-pass');
+      const f = document.getElementById('btn-fail');
+      if (p) { p.classList.toggle('active', val==='pass'); p.classList.toggle('pass', val==='pass'); }
+      if (f) { f.classList.toggle('active', val==='fail'); f.classList.toggle('fail', val==='fail'); }
+    }
+    function previewPhoto(input) {
+      if (!input.files?.[0]) return;
+      const file = input.files[0];
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('File too large (max 8MB)', 'error');
+        return;
+      }
+      window._photoFileName = file.name;
+      window._photoMime = file.type || 'application/octet-stream';
+      window._photoIsPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name);
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        window._photoData = e.target.result;
+
+        if (window._photoIsPdf) {
+          // PDF selected
+          document.getElementById('photo-preview').style.display = 'none';
+          document.getElementById('photo-box').style.display = 'flex';
+          const label = document.getElementById('photo-box-label');
+          if (label) label.textContent = '📄 ' + file.name;
+          const nameEl = document.getElementById('photo-file-name');
+          if (nameEl) {
+            nameEl.style.display = 'block';
+            nameEl.textContent = 'Selected: ' + file.name;
+          }
+        } else {
+          // Image - compress
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > 1100) { h = h * 1100 / w; w = 1100; }
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            window._photoData = c.toDataURL('image/jpeg', 0.72);
+            window._photoMime = 'image/jpeg';
+            window._photoIsPdf = false;
+            document.getElementById('photo-preview').src = window._photoData;
+            document.getElementById('photo-preview').style.display = 'block';
+            document.getElementById('photo-box').style.display = 'none';
+            const nameEl = document.getElementById('photo-file-name');
+            if (nameEl) nameEl.style.display = 'none';
+          };
+          img.src = e.target.result;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    async function submitSampling(id) {
+      if (!window._selectedResult) { showToast('Select Pass or Fail', 'error'); return; }
+      if (!window._photoData) { showToast('Photo or attachment required', 'error'); return; }
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>';
+      try {
+        let photoUrl = '';
+        if (window._photoIsPdf) {
+          const up = await api('uploadFile', {
+            fileBase64: window._photoData,
+            fileName: window._photoFileName || (id + '.pdf'),
+            mimeType: 'application/pdf'
+          });
+          if (!up.success) throw new Error(up.error || 'Upload failed');
+          photoUrl = up.fileUrl || up.viewUrl || '';
+        } else {
+          const photoRes = await api('uploadPhoto', {
+            photoBase64: window._photoData,
+            fileName: (window._photoFileName || id) + '.jpg'
+          });
+          if (!photoRes.success) throw new Error(photoRes.error || 'Upload failed');
+          photoUrl = photoRes.photoUrl;
+        }
+
+        const res = await api('update', {
+          id,
+          status: window._selectedResult === 'pass' ? 'completed' : 'failed',
+          result: window._selectedResult,
+          measurements: document.getElementById('measurements').value.trim(),
+          comments: document.getElementById('comments').value.trim(),
+          photoUrl: photoUrl,
+          completedAt: new Date().toISOString(),
+          completedBy: currentRole
+        });
+        if (res.success) {
+          hideModal('detail-modal');
+          showToast('Submitted', 'success');
+          loadAll();
+        } else showToast('Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Submit Report'; }
+    }
+
+    async function saveMaintenanceEdit(id) {
+      const btn = document.getElementById('save-mnt-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const res = await api('updateMaintenance', {
+          id,
+          customerName: document.getElementById('edit-mnt-customer').value.trim(),
+          place: document.getElementById('edit-mnt-place').value.trim(),
+          requestDate: document.getElementById('edit-mnt-date').value,
+          engineerName: document.getElementById('edit-mnt-engineer').value.trim(),
+          printerModel: document.getElementById('edit-mnt-model').value.trim(),
+          serialNo: document.getElementById('edit-mnt-serial').value.trim(),
+          currentCondition: document.getElementById('edit-mnt-condition').value.trim(),
+          workDoneReport: document.getElementById('edit-mnt-work').value.trim(),
+          remarks: document.getElementById('edit-mnt-remarks').value.trim(),
+          closureDate: document.getElementById('edit-mnt-closure').value,
+          printerStatus: document.getElementById('edit-mnt-pstatus').value
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    async function saveSamplingEdit(id) {
+      const btn = document.getElementById('save-samp-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const result = document.getElementById('edit-samp-result').value;
+        const res = await api('update', {
+          id,
+          sampleId: document.getElementById('edit-samp-id').value.trim(),
+          description: document.getElementById('edit-samp-desc').value.trim(),
+          measurements: document.getElementById('edit-samp-meas').value.trim(),
+          comments: document.getElementById('edit-samp-comments').value.trim(),
+          result: result,
+          status: result === 'pass' ? 'completed' : 'failed'
+        });
+        if (res.success) { showToast('Saved', 'success'); hideModal('detail-modal'); await loadAll(); }
+        else showToast(res.error || 'Failed', 'error');
+      } catch(e) { showToast(e.message || 'Error', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
+    }
+
+    // ---------- EXPORT ----------
+    function exportCurrent() {
+      let data = [], filename = '', headers = [];
+      if (managerModule === 'sampling') {
+        data = samplingData.filter(r => r.status === 'completed' || r.status === 'failed');
+        filename = 'Sampling_Reports_';
+        headers = ['Sample ID','Description','Priority','Status','Result','Measurements','Comments','Created','Completed','Photo'];
+        if (!data.length) { showToast('No completed sampling reports', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.sampleId, r.description, r.priority, r.status, r.result,
+          r.measurements, r.comments, r.createdAt, r.completedAt, r.photoUrl
+        ]), filename);
+      } else if (managerModule === 'maintenance') {
+        data = maintenanceData.filter(r => r.status === 'completed');
+        filename = 'Maintenance_Reports_';
+        headers = ['Customer','Place','Requested By','Model','Serial No','Request Date','Engineer','Condition','Spares','Work Done','Remarks','Closure Date','Printer Status'];
+        if (!data.length) { showToast('No completed maintenance jobs', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.customerName, r.place, r.requestedBy, r.printerModel, r.serialNo,
+          r.requestDate, r.engineerName, r.currentCondition,
+          Array.isArray(r.spares) ? r.spares.map(s => s.name).join('; ') : '',
+          r.workDoneReport, r.remarks, r.closureDate, r.printerStatus
+        ]), filename);
+      } else if (managerModule === 'inhouse') {
+        data = inhouseData;
+        if (managerSub === 'pending') data = data.filter(r => r.status === 'pending');
+        else if (managerSub === 'completed') data = data.filter(r => r.status === 'completed');
+        filename = 'Inhouse_Engineer_Activity_';
+        headers = ['Engineer Name','Start Date','Completion Date','Activity Type','Work Description','Work Done Report','Status','Created At'];
+        if (!data.length) { showToast('No inhouse activities to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName,
+          r.startDate || r.activityDate || '',
+          r.completionDate || '',
+          r.activityType,
+          r.description,
+          r.workDoneReport || '',
+          r.status === 'completed' ? 'Completed' : 'Pending',
+          r.createdAt || ''
+        ]), filename);
+      } else if (managerModule === 'ink') {
+        data = inkData;
+        filename = 'Ink_Testing_';
+        headers = ['Engineer','Date','Ink Part Number','Color','Testing Results','Result','Created At'];
+        if (!data.length) { showToast('No ink tests to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName, r.testDate || '', r.inkPartNumber, r.color, r.testingResults, r.result, r.createdAt || ''
+        ]), filename);
+      } else if (managerModule === 'dispatch') {
+        data = dispatchData;
+        filename = 'Printer_Dispatch_';
+        headers = ['Engineer','Date','Customer','Remarks','File URL','Created At'];
+        if (!data.length) { showToast('No dispatch records to export', 'error'); return; }
+        downloadCSV(headers, data.map(r => [
+          r.engineerName, r.dispatchDate || '', r.customerName, r.remarks || '', r.fileUrl || '', r.createdAt || ''
+        ]), filename);
+      }
+    }
+    function downloadCSV(headers, rows, prefix) {
+      let csv = headers.join(',') + '\n';
+      rows.forEach(row => {
+        csv += row.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = prefix + new Date().toISOString().slice(0,10) + '.csv';
+      a.click();
+      showToast('Excel file downloaded', 'success');
+    }
+
+    // ---------- BACKUP & RESTORE (Manager) ----------
+    async function backupAllData() {
+      try {
+        showToast('Creating backup...', '');
+        const res = await api('backupAll');
+        if (!res.success) {
+          showToast(res.error || 'Backup failed', 'error');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'PrintApp_Backup_' + new Date().toISOString().slice(0,10) + '.json';
+        a.click();
+        showToast('Backup downloaded', 'success');
+      } catch (e) {
+        showToast('Backup error', 'error');
+      }
+    }
+
+    async function restoreAllData(input) {
+      if (!input.files || !input.files[0]) return;
+      if (!confirm('This will OVERWRITE current data in all 3 categories with the backup file. Continue?')) {
+        input.value = '';
+        return;
+      }
+      try {
+        showToast('Restoring...', '');
+        const text = await input.files[0].text();
+        const data = JSON.parse(text);
+        const res = await api('restoreAll', { backup: data });
+        if (res.success) {
+          showToast('Restore completed successfully', 'success');
+          loadAll();
+        } else {
+          showToast(res.error || 'Restore failed', 'error');
+        }
+      } catch (e) {
+        showToast('Invalid backup file', 'error');
+      }
+      input.value = '';
+    }
+
+    // ---------- HELPERS ----------
+    function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso).slice(0, 10) || '—';
+        return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      } catch (e) {
+        return '—';
+      }
+    }
+
+    // Always return YYYY-MM-DD for <input type="date">
+    function toDateInputValue(val) {
+      if (!val) return '';
+      try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(val))) return String(val);
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return '';
+        // Use local date parts to avoid timezone shift
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function showToast(msg, type='') {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.className = 'toast ' + type;
+      setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
