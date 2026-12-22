@@ -217,6 +217,7 @@
     .config-box input { background: #fff; color: #161616; border-color: var(--primary); }
     .bottom-bar { padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
   </style>
+<script>window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.installEvent = e; });</script>
 </head>
 <body>
   <div id="app">
@@ -230,7 +231,7 @@
         </div>
 
         <button id="install-btn" class="btn primary" hidden>Install app</button>
-        <p id="ios-hint" class="subtitle" hidden>To install: open in Safari, tap Share, then Add to Home Screen.</p>
+        <p id="install-hint" class="subtitle" hidden></p>
 
         <div id="config-section" class="config-box">
           <strong>Setup (one time)</strong><br>
@@ -396,6 +397,7 @@
             <label>Description *</label>
             <textarea id="samp-desc" required rows="3" placeholder="What needs to be sampled?"></textarea>
           </div>
+          <div class="form-group"><label>Request Date</label><input type="date" id="samp-date" required /></div>
           <div class="form-group">
             <label>Priority</label>
             <select id="samp-priority">
@@ -626,7 +628,7 @@
         document.getElementById('script-url').value = SCRIPT_URL;
       }
       // default date
-      const today = new Date().toISOString().slice(0,10);
+      const today = toDateInputValue(new Date());
       const dateInput = document.getElementById('mnt-date');
       if (dateInput) dateInput.value = today;
       const inhStart = document.getElementById('inh-startdate');
@@ -855,13 +857,14 @@
         <div class="card-header"><span class="card-id">${esc(r.sampleId)}</span>
           <span class="card-status ${st}">${label}</span></div>
         <div class="card-desc">${esc(r.description)}</div>
-        <div class="card-meta"><span>${formatDate(r.createdAt)}</span></div>
+        <div class="card-meta"><span>${formatDate(r.createdAt)}</span><span>${r.photoUrl ? '📎 File' : ''}</span></div>
       </div>`;
     }
     function showCreateSampling() {
       document.getElementById('samp-id').value = '';
       document.getElementById('samp-desc').value = '';
       document.getElementById('samp-priority').value = 'normal';
+      document.getElementById('samp-date').value = toDateInputValue(new Date());
       document.getElementById('create-samp-modal').classList.remove('hidden');
     }
     async function createSampling(e) {
@@ -870,6 +873,7 @@
       btn.disabled = true; btn.textContent = 'Creating...';
       try {
         const res = await api('create', {
+          createdAt: document.getElementById('samp-date').value + 'T12:00:00.000Z',
           sampleId: document.getElementById('samp-id').value.trim(),
           description: document.getElementById('samp-desc').value.trim(),
           priority: document.getElementById('samp-priority').value,
@@ -927,7 +931,7 @@
       document.getElementById('mnt-serial').value = '';
       document.getElementById('mnt-engineer').value = '';
       document.getElementById('mnt-condition').value = '';
-      document.getElementById('mnt-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('mnt-date').value = toDateInputValue(new Date());
       document.getElementById('create-mnt-modal').classList.remove('hidden');
     }
     async function createMaintenance(e) {
@@ -997,7 +1001,7 @@
     }
     function showCreateInhouse() {
       document.getElementById('inh-engineer').value = '';
-      document.getElementById('inh-startdate').value = new Date().toISOString().slice(0,10);
+      document.getElementById('inh-startdate').value = toDateInputValue(new Date());
       document.getElementById('inh-type').value = '';
       document.getElementById('inh-type-other').value = '';
       document.getElementById('inh-type-other-wrap').style.display = 'none';
@@ -1068,7 +1072,7 @@
     }
     function showCreateInk() {
       document.getElementById('ink-engineer').value = '';
-      document.getElementById('ink-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('ink-date').value = toDateInputValue(new Date());
       document.getElementById('ink-part').value = '';
       document.getElementById('ink-color').value = '';
       document.getElementById('ink-results').value = '';
@@ -1191,7 +1195,7 @@
     }
     function showCreateDispatch() {
       document.getElementById('disp-engineer').value = '';
-      document.getElementById('disp-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('disp-date').value = toDateInputValue(new Date());
       document.getElementById('disp-customer').value = '';
       document.getElementById('disp-remarks').value = '';
       window._dispFileData = null;
@@ -1279,22 +1283,7 @@
       document.getElementById('detail-title').textContent = r.customerName || 'Dispatch';
       const canEdit = currentRole === 'dispatch' || currentRole === 'manager';
 
-      let fileHtml = '';
-      if (r.fileUrl || r.fileId) {
-        const fileId = r.fileId || '';
-        let imgUrl = r.fileUrl || '';
-        if (fileId) imgUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
-        const isLikelyImage = r.isImage === true || r.isImage === 'true' ||
-          /\.(jpg|jpeg|png|gif|webp|bmp)/i.test(String(r.fileUrl||'')) ||
-          String(r.fileUrl||'').includes('googleusercontent') ||
-          String(r.fileUrl||'').includes('uc?export=view');
-        if (isLikelyImage && imgUrl) {
-          fileHtml = `<div style="margin-top:0.6rem"><img src="${imgUrl}" class="photo-preview" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><a href="${r.fileUrl || imgUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem;display:none;">📎 Open Attachment</a></div>`;
-        } else {
-          const openUrl = r.fileUrl || (fileId ? ('https://drive.google.com/file/d/' + fileId + '/view') : '#');
-          fileHtml = `<a href="${openUrl}" target="_blank" class="btn outline full" style="margin-top:0.5rem">📎 Open Attachment</a>`;
-        }
-      }
+      const fileHtml = (r.fileUrl || r.fileId) ? `<div class="detail-section">${attachmentHtml(r.fileUrl, r.fileId)}</div>` : '';
 
       if (canEdit) {
         document.getElementById('detail-body').innerHTML = `
@@ -1335,6 +1324,30 @@
       finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; } }
     }
 
+    function attachmentHtml(url, fileId) {
+      const m = String(url || '').match(/(?:[?&]id=|\/d\/)([\w-]{20,})/);
+      const id = fileId || (m && m[1]);
+      const open = id ? 'https://drive.google.com/file/d/' + id + '/view' : String(url || '');
+      if (!/^https:\/\//.test(open)) return '';
+      const img = id ? `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600" class="photo-preview" alt="Attachment preview" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+      return `${img}<a href="${esc(open).replace(/"/g,'&quot;')}" target="_blank" rel="noopener" class="btn outline" style="width:100%;margin-top:0.5rem;text-decoration:none">📎 Open attachment</a>`;
+    }
+    function changedDate(inputId, original) {
+      const el = document.getElementById(inputId);
+      if (!el || !el.value || el.value === toDateInputValue(original)) return undefined;
+      return el.value + 'T12:00:00.000Z';
+    }
+    function dateField(id, label, value) {
+      return `<div class="form-group"><label>${label}</label><input type="date" id="${id}" value="${toDateInputValue(value)}" /></div>`;
+    }
+    async function saveRecordDate(action, id, payload, reopen) {
+      try {
+        const res = await api(action, { id, ...payload });
+        if (!res.success) throw new Error(res.error || 'Failed');
+        showToast('Date saved', 'success'); await loadAll(); reopen(id);
+      } catch (e) { showToast(e.message || 'Error', 'error'); }
+    }
+
     // ---------- DETAIL VIEWS ----------
     function openSamplingDetail(id) {
       const r = samplingData.find(x => x.id === id);
@@ -1351,6 +1364,9 @@
 
       if (r.status === 'pending' && (currentRole === 'sampling' || currentRole === 'manager')) {
         html += `<div class="detail-section">
+          <div class="form-group" style="padding:0"><label>Request Date</label><input type="date" id="edit-samp-created" value="${toDateInputValue(r.createdAt)}" />
+            <button type="button" class="btn outline small" style="margin-top:0.4rem" onclick="saveRecordDate('update','${r.id}',{createdAt:document.getElementById('edit-samp-created').value+'T12:00:00.000Z'},openSamplingDetail)">Save request date</button></div>
+          <div class="form-group" style="padding:0"><label>Report Date</label><input type="date" id="rep-date" value="${toDateInputValue(new Date())}" /></div>
           <div class="form-group" style="padding:0">
             <label>Sample Photo / Attachment *</label>
             <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
@@ -1383,16 +1399,7 @@
           <button class="btn success full" id="submit-btn" onclick="submitSampling('${r.id}')">Submit Report</button>
         </div>`;
       } else {
-        let attachHtml = '';
-        if (r.photoUrl) {
-          const isPdf = /\.pdf($|\?)/i.test(r.photoUrl) || String(r.photoUrl).includes('/view');
-          const isImg = /googleusercontent|uc\?export=view|\.(jpg|jpeg|png|gif|webp)/i.test(r.photoUrl);
-          if (isImg && !isPdf) {
-            attachHtml = `<img src="${r.photoUrl}" class="photo-preview" onerror="this.outerHTML='<a href=\'${r.photoUrl}\' target=_blank class=\'btn outline full\'>📎 Open Attachment</a>'">`;
-          } else {
-            attachHtml = `<a href="${r.photoUrl}" target="_blank" class="btn outline full" style="margin-top:0.4rem">📎 Open Attachment</a>`;
-          }
-        }
+        const attachHtml = r.photoUrl ? attachmentHtml(r.photoUrl) : '';
         if (currentRole === 'sampling' || currentRole === 'manager') {
           html += `<div class="form-group" style="padding:0 1rem"><label>Sample / Job ID</label><input type="text" id="edit-samp-id" value="${esc(r.sampleId||'')}" /></div>
             <div class="form-group" style="padding:0 1rem"><label>Description</label><textarea id="edit-samp-desc" rows="2">${esc(r.description||'')}</textarea></div>
@@ -1401,6 +1408,7 @@
               <select id="edit-samp-result"><option value="pass" ${r.result==='pass'?'selected':''}>Pass</option><option value="fail" ${r.result==='fail'?'selected':''}>Fail</option></select>
             </div>
             <div class="form-group" style="padding:0 1rem"><label>Comments</label><textarea id="edit-samp-comments" rows="2">${esc(r.comments||'')}</textarea></div>
+            ${dateField('edit-samp-created', 'Request Date', r.createdAt)}${dateField('edit-samp-done', 'Report Date', r.completedAt)}
             <div class="detail-section">${attachHtml}</div>
             <button class="btn success full" id="save-samp-btn" onclick="saveSamplingEdit('${r.id}')">💾 Save Changes</button>`;
         } else {
@@ -1440,6 +1448,11 @@
         </div>
       </div>`;
 
+      if (r.status !== 'completed' && (currentRole === 'maintenance' || currentRole === 'manager')) {
+        html += dateField('open-mnt-date', 'Request Date', r.requestDate) +
+          `<div class="detail-section"><button type="button" class="btn outline small" onclick="saveRecordDate('updateMaintenance','${r.id}',{requestDate:document.getElementById('open-mnt-date').value},openMaintenanceDetail)">Save date</button></div>`;
+      }
+
       // Status actions
       if (r.status === 'new' && currentRole === 'maintenance') {
         html += `<div class="detail-section">
@@ -1473,7 +1486,7 @@
           <div class="section-title">Closure</div>
           <div class="form-group">
             <label>Closing Date</label>
-            <input type="date" id="closure-date" value="${new Date().toISOString().slice(0,10)}" />
+            <input type="date" id="closure-date" value="${toDateInputValue(new Date())}" />
           </div>
           <div class="form-group">
             <label>Printer Status *</label>
@@ -1872,7 +1885,8 @@
           measurements: document.getElementById('measurements').value.trim(),
           comments: document.getElementById('comments').value.trim(),
           photoUrl: photoUrl,
-          completedAt: new Date().toISOString(),
+          completedAt: changedDate('rep-date') || new Date().toISOString(),
+          createdAt: changedDate('edit-samp-created', (samplingData.find(x => x.id === id) || {}).createdAt),
           completedBy: currentRole
         });
         if (res.success) {
@@ -1913,8 +1927,11 @@
       if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
       try {
         const result = document.getElementById('edit-samp-result').value;
+        const old = samplingData.find(x => x.id === id) || {};
         const res = await api('update', {
           id,
+          createdAt: changedDate('edit-samp-created', old.createdAt),
+          completedAt: changedDate('edit-samp-done', old.completedAt),
           sampleId: document.getElementById('edit-samp-id').value.trim(),
           description: document.getElementById('edit-samp-desc').value.trim(),
           measurements: document.getElementById('edit-samp-meas').value.trim(),
@@ -1994,7 +2011,7 @@
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = prefix + new Date().toISOString().slice(0,10) + '.csv';
+      a.download = prefix + toDateInputValue(new Date()) + '.csv';
       a.click();
       showToast('Excel file downloaded', 'success');
     }
@@ -2011,7 +2028,7 @@
         const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'PrintApp_Backup_' + new Date().toISOString().slice(0,10) + '.json';
+        a.download = 'PrintApp_Backup_' + toDateInputValue(new Date()) + '.json';
         a.click();
         showToast('Backup downloaded', 'success');
       } catch (e) {
@@ -2090,15 +2107,18 @@
     });
   }
   const installBtn = document.getElementById('install-btn');
-  let installEvent = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; installBtn.hidden = false; });
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  installBtn.hidden = !!standalone;
   installBtn.addEventListener('click', async () => {
-    if (!installEvent) return;
-    installEvent.prompt(); await installEvent.userChoice;
-    installEvent = null; installBtn.hidden = true;
+    const ev = window.installEvent;
+    if (ev) { window.installEvent = null; ev.prompt(); await ev.userChoice; return; }
+    const hint = document.getElementById('install-hint');
+    hint.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'In Safari, tap Share, then Add to Home Screen.'
+      : 'Open the browser menu (⋮), then tap Install app or Add to Home screen. If already installed, open it from your home screen.';
+    hint.hidden = false;
   });
   window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone) document.getElementById('ios-hint').hidden = false;
 </script>
 </body>
 </html>
