@@ -1348,6 +1348,71 @@
       } catch (e) { showToast(e.message || 'Error', 'error'); }
     }
 
+    async function uploadSampleFile(id) {
+        let photoUrl = '';
+        if (window._photoIsPdf) {
+          const up = await api('uploadFile', {
+            fileBase64: window._photoData,
+            fileName: window._photoFileName || (id + '.pdf'),
+            mimeType: 'application/pdf'
+          });
+          if (!up.success) throw new Error(up.error || 'Upload failed');
+          photoUrl = up.fileUrl || up.viewUrl || '';
+        } else {
+          const photoRes = await api('uploadPhoto', {
+            photoBase64: window._photoData,
+            fileName: (window._photoFileName || id) + '.jpg'
+          });
+          if (!photoRes.success) throw new Error(photoRes.error || 'Upload failed');
+          photoUrl = photoRes.photoUrl;
+        }
+
+        return photoUrl;
+    }
+    async function saveDraft(btnId, label, action, id, payload, reopen) {
+      const btn = document.getElementById(btnId);
+      btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        const res = await api(action, { id, ...(await payload()) });
+        if (!res.success) throw new Error(res.error || 'Failed');
+        showToast('Saved', 'success'); await loadAll(); reopen(id);
+      } catch (e) {
+        showToast(e.message || 'Error', 'error');
+        btn.disabled = false; btn.textContent = label;
+      }
+    }
+    function saveSampDraft(id) {
+      const old = samplingData.find(x => x.id === id) || {};
+      const val = f => document.getElementById(f).value.trim();
+      saveDraft('draft-samp-btn', '💾 Save (keep pending)', 'update', id, async () => ({
+        sampleId: val('edit-samp-id'), description: val('edit-samp-desc'),
+        measurements: val('measurements'), comments: val('comments'),
+        result: window._selectedResult || '',
+        createdAt: changedDate('edit-samp-created', old.createdAt),
+        completedAt: changedDate('rep-date', old.completedAt || new Date()),
+        photoUrl: window._photoData ? await uploadSampleFile(id) : undefined
+      }), openSamplingDetail);
+    }
+    function mntDraft() {
+      const out = {};
+      const map = { customerName:'open-mnt-customer', place:'open-mnt-place', requestedBy:'open-mnt-reqby', printerModel:'open-mnt-model',
+        serialNo:'open-mnt-serial', engineerName:'open-mnt-engineer', requestDate:'open-mnt-date', currentCondition:'open-mnt-condition',
+        workDoneReport:'work-done', remarks:'remarks', closureDate:'closure-date' };
+      for (const [key, f] of Object.entries(map)) {
+        const el = document.getElementById(f);
+        if (el) out[key] = el.value.trim();
+      }
+      return out;
+    }
+    function saveMntDraft(id) {
+      const data = mntDraft();
+      if (document.getElementById('work-done')) {
+        data.spares = currentSpares;
+        if (window._printerStatus) data.printerStatus = window._printerStatus;
+      }
+      saveDraft('draft-mnt-btn', '💾 Save (keep open)', 'updateMaintenance', id, async () => data, openMaintenanceDetail);
+    }
+
     // ---------- DETAIL VIEWS ----------
     function openSamplingDetail(id) {
       const r = samplingData.find(x => x.id === id);
@@ -1364,9 +1429,10 @@
 
       if (r.status === 'pending' && (currentRole === 'sampling' || currentRole === 'manager')) {
         html += `<div class="detail-section">
-          <div class="form-group" style="padding:0"><label>Request Date</label><input type="date" id="edit-samp-created" value="${toDateInputValue(r.createdAt)}" />
-            <button type="button" class="btn outline small" style="margin-top:0.4rem" onclick="saveRecordDate('update','${r.id}',{createdAt:document.getElementById('edit-samp-created').value+'T12:00:00.000Z'},openSamplingDetail)">Save request date</button></div>
-          <div class="form-group" style="padding:0"><label>Report Date</label><input type="date" id="rep-date" value="${toDateInputValue(new Date())}" /></div>
+          <div class="form-group" style="padding:0"><label>Sample / Job ID</label><input type="text" id="edit-samp-id" value="${esc(r.sampleId||'').replace(/"/g,'&quot;')}" /></div>
+          <div class="form-group" style="padding:0"><label>Description</label><textarea id="edit-samp-desc" rows="2">${esc(r.description||'')}</textarea></div>
+          <div class="form-group" style="padding:0"><label>Request Date</label><input type="date" id="edit-samp-created" value="${toDateInputValue(r.createdAt)}" /></div>
+          <div class="form-group" style="padding:0"><label>Report Date</label><input type="date" id="rep-date" value="${toDateInputValue(r.completedAt) || toDateInputValue(new Date())}" /></div>
           <div class="form-group" style="padding:0">
             <label>Sample Photo / Attachment *</label>
             <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
@@ -1383,7 +1449,7 @@
           </div>
           <div class="form-group" style="padding:0;margin-top:0.8rem">
             <label>Measurements / Results</label>
-            <textarea id="measurements" rows="2"></textarea>
+            <textarea id="measurements" rows="2">${esc(r.measurements||'')}</textarea>
           </div>
           <div class="form-group" style="padding:0">
             <label>Result *</label>
@@ -1394,8 +1460,10 @@
           </div>
           <div class="form-group" style="padding:0">
             <label>Comments</label>
-            <textarea id="comments" rows="2"></textarea>
+            <textarea id="comments" rows="2">${esc(r.comments||'')}</textarea>
           </div>
+          ${r.photoUrl ? '<p class="subtitle">Saved attachment (choose a new file to replace it)</p>' + attachmentHtml(r.photoUrl) : ''}
+          <button type="button" class="btn primary full" style="width:100%;margin:0 0 0.5rem" id="draft-samp-btn" onclick="saveSampDraft('${r.id}')">💾 Save (keep pending)</button>
           <button class="btn success full" id="submit-btn" onclick="submitSampling('${r.id}')">Submit Report</button>
         </div>`;
       } else {
@@ -1426,6 +1494,7 @@
       document.getElementById('detail-modal').classList.remove('hidden');
       window._selectedResult = null;
       window._photoData = null;
+      if (r.status === 'pending' && r.result) setResult(r.result);
     }
 
     function openMaintenanceDetail(id) {
@@ -1449,8 +1518,13 @@
       </div>`;
 
       if (r.status !== 'completed' && (currentRole === 'maintenance' || currentRole === 'manager')) {
-        html += dateField('open-mnt-date', 'Request Date', r.requestDate) +
-          `<div class="detail-section"><button type="button" class="btn outline small" onclick="saveRecordDate('updateMaintenance','${r.id}',{requestDate:document.getElementById('open-mnt-date').value},openMaintenanceDetail)">Save date</button></div>`;
+        const tf = (id, label, v) => `<div class="form-group"><label>${label}</label><input type="text" id="${id}" value="${esc(v||'').replace(/"/g,'&quot;')}" /></div>`;
+        html += '<div class="section-title">Edit Job Details</div>' +
+          tf('open-mnt-customer','Customer',r.customerName) + tf('open-mnt-place','Place',r.place) +
+          tf('open-mnt-reqby','Requested By',r.requestedBy) + tf('open-mnt-model','Model',r.printerModel) +
+          tf('open-mnt-serial','Serial No',r.serialNo) + tf('open-mnt-engineer','Engineer',r.engineerName) +
+          dateField('open-mnt-date','Request Date',r.requestDate) +
+          `<div class="form-group"><label>Condition / Problem</label><textarea id="open-mnt-condition" rows="2">${esc(r.currentCondition||'')}</textarea></div>`;
       }
 
       // Status actions
@@ -1486,7 +1560,7 @@
           <div class="section-title">Closure</div>
           <div class="form-group">
             <label>Closing Date</label>
-            <input type="date" id="closure-date" value="${toDateInputValue(new Date())}" />
+            <input type="date" id="closure-date" value="${toDateInputValue(r.closureDate) || toDateInputValue(new Date())}" />
           </div>
           <div class="form-group">
             <label>Printer Status *</label>
@@ -1534,9 +1608,13 @@
         }
       }
 
+      if (r.status !== 'completed' && (currentRole === 'maintenance' || currentRole === 'manager')) {
+        html += `<div class="detail-section"><button type="button" class="btn primary full" style="margin:0;width:100%" id="draft-mnt-btn" onclick="saveMntDraft('${r.id}')">💾 Save (keep open)</button></div>`;
+      }
       body.innerHTML = html;
       document.getElementById('detail-modal').classList.remove('hidden');
       window._printerStatus = r.printerStatus || null;
+      if (window._printerStatus && document.getElementById('btn-ok')) setPrinterStatus(window._printerStatus);
     }
 
     function openInhouseDetail(id) {
@@ -1721,7 +1799,7 @@
     }
 
     async function startJob(id) {
-      const res = await api('updateMaintenance', { id, status: 'in_progress' });
+      const res = await api('updateMaintenance', { id, ...mntDraft(), status: 'in_progress' });
       if (res.success) {
         showToast('Moved to Work in Progress', 'success');
         hideModal('detail-modal');
@@ -1744,6 +1822,7 @@
       try {
         const res = await api('updateMaintenance', {
           id,
+          ...mntDraft(),
           status: 'completed',
           spares: currentSpares,
           workDoneReport: document.getElementById('work-done').value.trim(),
@@ -1856,27 +1935,12 @@
     }
     async function submitSampling(id) {
       if (!window._selectedResult) { showToast('Select Pass or Fail', 'error'); return; }
-      if (!window._photoData) { showToast('Photo or attachment required', 'error'); return; }
+      const old = samplingData.find(x => x.id === id) || {};
+      if (!window._photoData && !old.photoUrl) { showToast('Photo or attachment required', 'error'); return; }
       const btn = document.getElementById('submit-btn');
       btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>';
       try {
-        let photoUrl = '';
-        if (window._photoIsPdf) {
-          const up = await api('uploadFile', {
-            fileBase64: window._photoData,
-            fileName: window._photoFileName || (id + '.pdf'),
-            mimeType: 'application/pdf'
-          });
-          if (!up.success) throw new Error(up.error || 'Upload failed');
-          photoUrl = up.fileUrl || up.viewUrl || '';
-        } else {
-          const photoRes = await api('uploadPhoto', {
-            photoBase64: window._photoData,
-            fileName: (window._photoFileName || id) + '.jpg'
-          });
-          if (!photoRes.success) throw new Error(photoRes.error || 'Upload failed');
-          photoUrl = photoRes.photoUrl;
-        }
+        const photoUrl = window._photoData ? await uploadSampleFile(id) : old.photoUrl;
 
         const res = await api('update', {
           id,
@@ -1886,7 +1950,9 @@
           comments: document.getElementById('comments').value.trim(),
           photoUrl: photoUrl,
           completedAt: changedDate('rep-date') || new Date().toISOString(),
-          createdAt: changedDate('edit-samp-created', (samplingData.find(x => x.id === id) || {}).createdAt),
+          createdAt: changedDate('edit-samp-created', old.createdAt),
+          sampleId: document.getElementById('edit-samp-id').value.trim(),
+          description: document.getElementById('edit-samp-desc').value.trim(),
           completedBy: currentRole
         });
         if (res.success) {
