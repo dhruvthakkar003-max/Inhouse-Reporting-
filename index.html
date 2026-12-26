@@ -216,6 +216,8 @@
     .config-box { background: #fff5f5; color: #161616; border: 1px solid #f7b4b7; }
     .config-box input { background: #fff; color: #161616; border-color: var(--primary); }
     .bottom-bar { padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
+    .modal-back { background: none; border: 1px solid var(--surface-2); border-radius: 8px; padding: 0.35rem 0.6rem; color: var(--text); font: inherit; margin-right: 0.5rem; flex-shrink: 0; }
+    .modal-header h2 { flex: 1; }
   </style>
 <script>window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.installEvent = e; });</script>
 </head>
@@ -258,6 +260,7 @@
               <option value="inhouse">👷 Inhouse Engineer Activity</option>
               <option value="ink">🧪 Ink Testing</option>
               <option value="dispatch">🚚 Printer Dispatch</option>
+              <option value="rnd">💡 R&amp;D Department</option>
             </select>
           </div>
           <button class="change-url-btn" onclick="showConfig()">Change Script URL</button>
@@ -280,6 +283,7 @@
         <button class="tab" data-module="inhouse" onclick="managerSwitch('inhouse')">Inhouse</button>
         <button class="tab" data-module="ink" onclick="managerSwitch('ink')">Ink</button>
         <button class="tab" data-module="dispatch" onclick="managerSwitch('dispatch')">Dispatch</button>
+        <button class="tab" data-module="rnd" onclick="managerSwitch('rnd')">R&amp;D</button>
       </div>
       <div class="tabs" id="manager-subtabs">
         <button class="tab active" data-tab="all" onclick="managerSubTab('all')">All</button>
@@ -385,6 +389,7 @@
     <div id="create-samp-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2>New Sampling Request</h2>
           <button class="close-btn" onclick="hideModal('create-samp-modal')">×</button>
         </div>
@@ -415,6 +420,7 @@
     <div id="create-mnt-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2>New Maintenance Job</h2>
           <button class="close-btn" onclick="hideModal('create-mnt-modal')">×</button>
         </div>
@@ -466,6 +472,7 @@
     <div id="create-inh-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2>New Inhouse Activity</h2>
           <button class="close-btn" onclick="hideModal('create-inh-modal')">×</button>
         </div>
@@ -509,6 +516,7 @@
     <div id="create-ink-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2>New Ink Testing</h2>
           <button class="close-btn" onclick="hideModal('create-ink-modal')">×</button>
         </div>
@@ -549,6 +557,7 @@
     <div id="create-dispatch-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2>New Printer Dispatch</h2>
           <button class="close-btn" onclick="hideModal('create-dispatch-modal')">×</button>
         </div>
@@ -584,9 +593,35 @@
     </div>
 
     <!-- ========== DETAIL / WORK MODAL ========== -->
+    <section id="rnd-screen" class="screen">
+      <header class="app-header">
+        <button class="back-btn" onclick="goToRoleSelect()">←</button>
+        <h1>R&amp;D Department</h1>
+        <div class="header-actions"><span class="badge" id="rnd-count">0</span><button class="icon-btn" onclick="showCreateRnd()">＋</button></div>
+      </header>
+      <div class="tabs">
+        <button class="tab active" data-tab="pending" onclick="rndTab('pending')">Pending</button>
+        <button class="tab" data-tab="completed" onclick="rndTab('completed')">Completed</button>
+      </div>
+      <div id="rnd-list" class="list-container"></div>
+    </section>
+    <div id="create-rnd-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header"><button type="button" class="modal-back" onclick="hideModal('create-rnd-modal')">← Back</button><h2>New R&amp;D Job</h2></div>
+        <form id="rnd-form" onsubmit="createRnd(event)">
+          <div class="form-group"><label>Name *</label><input type="text" id="rnd-name" required /></div>
+          <div class="form-group"><label>Date *</label><input type="date" id="rnd-date" required /></div>
+          <div class="form-group"><label>Type of Work *</label><select id="rnd-type" required><option value="">-- Select --</option><option>Hardware Repair</option><option>PLC Work</option><option>Project Work</option><option>Field Activity</option><option>Other Inhouse Tasks</option></select></div>
+          <div class="form-group"><label>Work Description *</label><textarea id="rnd-desc" rows="3" required></textarea></div>
+          <div class="form-group"><button type="submit" class="btn primary full" id="rnd-create-btn" style="margin:0;width:100%">Add to Pending</button></div>
+        </form>
+      </div>
+    </div>
+
     <div id="detail-modal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
+          <button type="button" class="modal-back" aria-label="Back" onclick="hideModal(this.closest('.modal').id)">← Back</button>
           <h2 id="detail-title">Details</h2>
           <button class="close-btn" onclick="hideModal('detail-modal')">×</button>
         </div>
@@ -609,6 +644,8 @@
     let maintenanceData = [];
     let inhouseData = [];
     let inkData = [];
+    let rndData = [];
+    let rndCurrentTab = 'pending';
     let dispatchData = [];
     let inkCurrentTab = 'all';
     let dispatchCurrentTab = 'all';
@@ -714,6 +751,9 @@
       } else if (role === 'inhouse') {
         document.getElementById('inhouse-screen').classList.add('active');
         inhCurrentTab = 'pending';
+      } else if (role === 'rnd') {
+        document.getElementById('rnd-screen').classList.add('active');
+        rndTab('pending');
       } else if (role === 'ink') {
         document.getElementById('ink-screen').classList.add('active');
         inkCurrentTab = 'all';
@@ -741,6 +781,8 @@
     // ---------- LOAD ----------
     async function loadAll() {
       try {
+        const rndRes = await api('listRnd').catch(() => ({}));
+        if (rndRes.success) rndData = rndRes.data || [];
         const [sampRes, mntRes, inhRes, inkRes, dispRes] = await Promise.all([
           api('list'),
           api('listMaintenance'),
@@ -775,6 +817,7 @@
       else if (currentRole === 'sampling') renderSampling();
       else if (currentRole === 'maintenance') renderMaintenance();
       else if (currentRole === 'inhouse') renderInhouse();
+      else if (currentRole === 'rnd') renderRnd();
       else if (currentRole === 'ink') renderInk();
       else if (currentRole === 'dispatch') renderDispatch();
     }
@@ -784,7 +827,7 @@
       managerModule = mod;
       document.querySelectorAll('#manager-screen .tabs:first-of-type .tab').forEach(t => t.classList.toggle('active', t.dataset.module === mod));
       // For Inhouse default to Pending/Ongoing, others stay on All
-      managerSub = (mod === 'inhouse') ? 'pending' : 'all';
+      managerSub = (mod === 'inhouse' || mod === 'rnd') ? 'pending' : 'all';
       document.querySelectorAll('#manager-subtabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === managerSub));
       renderManager();
     }
@@ -808,6 +851,9 @@
         list = inhouseData;
         if (managerSub === 'pending') list = list.filter(r => r.status === 'pending');
         else if (managerSub === 'completed') list = list.filter(r => r.status === 'completed');
+      } else if (managerModule === 'rnd') {
+        list = rndData;
+        if (managerSub !== 'all') list = list.filter(r => r.status === managerSub);
       } else if (managerModule === 'ink') {
         list = inkData;
         if (managerSub === 'pending') list = list.filter(r => r.result === 'fail'); // treat fail as needing attention
@@ -823,6 +869,7 @@
         if (managerModule === 'sampling') return sampCard(r);
         if (managerModule === 'maintenance') return mntCard(r);
         if (managerModule === 'inhouse') return inhCard(r);
+        if (managerModule === 'rnd') return rndCard(r);
         if (managerModule === 'ink') return inkCard(r);
         return dispatchCard(r);
       }).join('');
@@ -1411,6 +1458,76 @@
         if (window._printerStatus) data.printerStatus = window._printerStatus;
       }
       saveDraft('draft-mnt-btn', '💾 Save (keep open)', 'updateMaintenance', id, async () => data, openMaintenanceDetail);
+    }
+
+    // ---------- R&D DEPARTMENT ----------
+    const RND_TYPES = ['Hardware Repair', 'PLC Work', 'Project Work', 'Field Activity', 'Other Inhouse Tasks'];
+    const rndAttr = v => esc(v || '').replace(/"/g, '&quot;');
+    function rndTab(tab) {
+      rndCurrentTab = tab;
+      document.querySelectorAll('#rnd-screen .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      renderRnd();
+    }
+    function rndCard(r) {
+      return `<div class="card ${r.status}" onclick="openRndDetail('${r.id}')">
+        <strong>${esc(r.name)}</strong> <span class="card-status ${r.status}">${r.status === 'completed' ? 'Completed' : 'Pending'}</span>
+        <div>${esc(r.workType)}: ${esc(r.description)}</div>
+        <div class="card-meta"><span>${formatDate(r.date)}</span></div></div>`;
+    }
+    function renderRnd() {
+      document.getElementById('rnd-count').textContent = rndData.filter(r => r.status === 'pending').length;
+      const list = rndData.filter(r => r.status === rndCurrentTab);
+      document.getElementById('rnd-list').innerHTML = list.map(rndCard).join('') || '<div class="empty-state"><p>No records</p></div>';
+    }
+    function showCreateRnd() {
+      document.getElementById('rnd-form').reset();
+      document.getElementById('rnd-date').value = toDateInputValue(new Date());
+      document.getElementById('create-rnd-modal').classList.remove('hidden');
+    }
+    async function createRnd(e) {
+      e.preventDefault();
+      const btn = document.getElementById('rnd-create-btn');
+      btn.disabled = true;
+      const val = id => document.getElementById(id).value.trim();
+      try {
+        const res = await api('createRnd', { name: val('rnd-name'), date: val('rnd-date'), workType: val('rnd-type'), description: val('rnd-desc') });
+        if (!res.success) throw new Error(res.error || 'Failed');
+        hideModal('create-rnd-modal'); showToast('Added to Pending', 'success'); rndTab('pending'); await loadAll();
+      } catch (err) { showToast(err.message || 'Error', 'error'); }
+      btn.disabled = false;
+    }
+    function openRndDetail(id) {
+      const r = rndData.find(x => x.id === id);
+      if (!r) return;
+      const done = r.status === 'completed';
+      document.getElementById('detail-title').textContent = done ? 'R&D Job (Completed)' : 'R&D Job (Pending)';
+      document.getElementById('detail-body').innerHTML =
+        `<div class="form-group"><label>Name</label><input type="text" id="rd-name" value="${rndAttr(r.name)}" /></div>` +
+        dateField('rd-date', 'Date', r.date) +
+        `<div class="form-group"><label>Type of Work</label><select id="rd-type">${RND_TYPES.map(t => `<option${t === r.workType ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="form-group"><label>Work Description</label><textarea id="rd-desc" rows="3">${esc(r.description || '')}</textarea></div>
+        <div class="form-group"><label>Work Done Report</label><textarea id="rd-report" rows="4">${esc(r.workDoneReport || '')}</textarea></div>` +
+        dateField('rd-done', 'Completion Date', r.completionDate || (done ? '' : new Date())) +
+        `<div class="detail-section"><button type="button" class="btn primary" style="width:100%;margin:0 0 0.5rem" onclick="saveRnd('${r.id}', false, this)">💾 ${done ? 'Save Changes' : 'Save (keep pending)'}</button>` +
+        (done ? '' : `<button type="button" class="btn success" style="width:100%;margin:0" onclick="saveRnd('${r.id}', true, this)">✅ Submit &amp; Complete</button>`) + '</div>';
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    async function saveRnd(id, complete, btn) {
+      const val = f => document.getElementById(f).value.trim();
+      const data = { id, name: val('rd-name'), date: val('rd-date'), workType: val('rd-type'), description: val('rd-desc'),
+        workDoneReport: val('rd-report'), completionDate: val('rd-done') };
+      const done = complete || (rndData.find(x => x.id === id) || {}).status === 'completed';
+      if (!data.name || !data.date || !data.description) { showToast('Name, date and description are required', 'error'); return; }
+      if (done && (!data.workDoneReport || !data.completionDate)) { showToast('Work done report and completion date are required', 'error'); return; }
+      if (complete) data.status = 'completed';
+      btn.disabled = true;
+      try {
+        const res = await api('updateRnd', data);
+        if (!res.success) throw new Error(res.error || 'Failed');
+        showToast(complete ? 'Moved to Completed' : 'Saved', 'success'); hideModal('detail-modal');
+        if (complete && currentRole === 'rnd') rndTab('completed');
+        await loadAll();
+      } catch (e) { showToast(e.message || 'Error', 'error'); btn.disabled = false; }
     }
 
     // ---------- DETAIL VIEWS ----------
@@ -2051,6 +2168,11 @@
           r.status === 'completed' ? 'Completed' : 'Pending',
           r.createdAt || ''
         ]), filename);
+      } else if (managerModule === 'rnd') {
+        data = managerSub === 'all' ? rndData : rndData.filter(r => r.status === managerSub);
+        if (!data.length) { showToast('No R&D jobs to export', 'error'); return; }
+        downloadCSV(['Name','Date','Type of Work','Work Description','Work Done Report','Completion Date','Status'],
+          data.map(r => [r.name, toDateInputValue(r.date), r.workType, r.description, r.workDoneReport, toDateInputValue(r.completionDate), r.status]), 'RnD_');
       } else if (managerModule === 'ink') {
         data = inkData;
         filename = 'Ink_Testing_';
@@ -2185,6 +2307,19 @@
     hint.hidden = false;
   });
   window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+
+  // Phone back button: close the open form first, then return to the home screen
+  let backArmed = false;
+  const openModal = () => document.querySelector('.modal:not(.hidden)');
+  const atHome = () => document.getElementById('role-screen').classList.contains('active');
+  const armBack = () => { if (!backArmed && (openModal() || !atHome())) { history.pushState({ app: 1 }, ''); backArmed = true; } };
+  new MutationObserver(armBack).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('popstate', () => {
+    backArmed = false;
+    const m = openModal();
+    if (m) hideModal(m.id); else if (!atHome()) goToRoleSelect();
+    armBack();
+  });
 </script>
 </body>
 </html>
